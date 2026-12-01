@@ -735,7 +735,7 @@ function beginInstruction() {
   const cyc = cpu.step();
   timeline = cyc.length ? expand(cyc) : [HALT_T]; ti = 0; lastTimeline = timeline;
   lastWrites = new Set(cyc.filter(c => c.k === 'MW' || c.k === 'SW').map(c => c.a));
-  curInstr = { pc, text: cyc.length ? describe(cyc, pc, text) : 'Halt state: waiting for INT, HOLD or RESET', tlen: timeline.length, halt: !cyc.length };
+  curInstr = { pc, text: cyc.length ? describe(cyc, pc, text) : 'Halt state: waiting for INT or RESET', tlen: timeline.length, halt: !cyc.length };
 }
 // one clock: returns 'mid' | 'done' | 'wait' | 'hold' | 'reset' | 'noclock'
 function tick() { const r = tick0(); if (pinWatches.size || busWatches.size) pinCheck(); return r; }

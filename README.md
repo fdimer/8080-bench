@@ -4,7 +4,7 @@ An Intel 8080 emulator for debugging programs and designing hardware, in a singl
 It shows the 40-pin 8080A with live pin levels, and runs a program one T-state, one
 instruction or full speed at a time.
 
-**Live:** https://fdimer.github.io/8080-bench/ (once published)
+**Live:** https://fdimer.github.io/8080-bench/ ([documentation](https://fdimer.github.io/8080-bench/docs/))
 
 ## What it shows
 
