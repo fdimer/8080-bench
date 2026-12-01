@@ -3,7 +3,7 @@
 // Usage: node tests/altair-test.js
 const fs = require('fs'), path = require('path');
 const { I8080 } = require(path.join(__dirname, '..', 'src', 'i8080core.js'));
-const { Altair, ALT } = require(path.join(__dirname, '..', 'src', 'altair.js'));
+const { Altair, ALT, acrEncode, acrDecode, acrTapeFromBytes } = require(path.join(__dirname, '..', 'src', 'altair.js'));
 const load = f => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8').replace(/if \(typeof module[^\n]*/, '');
 const { assemble } = new Function(load('i8080core.js') + load('i8080asm.js') + ';return { assemble };')();
 let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('FAIL', m); } };
@@ -51,5 +51,33 @@ w:      IN 10H
   const gap = times[2] - times[1], ct = alt.sio[0].charT(); ok(gap >= ct * 0.95 && gap <= ct * 1.2, `characters a character time apart (${gap} T, char ${ct} T)`); }
 // receive interrupt: RIE set and the jumper in -> IRQ, status bit 7
 { const { alt } = machine(); alt.output(0x10, 0x95); ok(!alt.irq(), 'no interrupt without the jumper'); alt.intJumper = true; ok(!alt.irq(), 'no interrupt before a character'); alt.sio[0].send([0x41]); ok(alt.irq() && (alt.input(0x10) & 0x81) === 0x81, 'RDRF raises IRQ'); alt.input(0x11); ok(!alt.irq(), 'reading the data clears it'); }
+// 88-ACR: UART status (active-low ready bits, undriven bits read 1), a tape of bytes, overrun when not read in time
+{ const { alt, cpu } = machine(); ok(alt.input(6) === 0x63, 'ACR idle status 63h: no input, output ready, bits 1, 5, 6 high');
+  alt.deck.load(acrTapeFromBytes([0x41, 0x42], 0)); alt.deck.play(0); cpu.cycles = Math.round(ALT.CPU_HZ * 0.001);
+  ok((alt.input(6) & 1) === 0 && alt.input(7) === 0x41, 'first byte from the tape'); cpu.cycles += Math.round(ALT.CPU_HZ * 0.034); ok(alt.input(7) === 0x42, 'second byte a character later');
+  alt.deck.load(acrTapeFromBytes([1, 2, 3], 0)); alt.deck.play(cpu.cycles); cpu.cycles += Math.round(ALT.CPU_HZ * 0.2); ok((alt.input(6) & 0x10) && alt.input(7) === 3, 'bytes not read in time are lost: overrun'); }
+// the modem: a recording of 256 bytes, with a gap, noise and an offset, decodes back to the same bytes
+{ const bytes = [...Array(256).keys()], rec = bytes.map((v, i) => [v, i / 30 + (i > 100 ? 0.4 : 0)]);
+  const s2 = acrEncode(rec, 22050).map(x => x * 0.4 + (Math.random() - 0.5) * 0.15 + 0.05), d = acrDecode(s2, 22050);
+  ok(d.bytes.length === 256 && d.bytes.every((v, i) => v === i), 'FSK round trip through a noisy recording'); }
+// ACR output: a program writes four bytes; the deck records them a character time apart
+{ const { alt, cpu } = machine(`        ORG 0
+        MVI B,4
+nx:     IN 6
+        ANI 80H
+        JNZ nx
+        MOV A,B
+        OUT 7
+        DCR B
+        JNZ nx
+        HLT`); alt.deck.record(true); while (!cpu.halted) cpu.step(); while (cpu.cycles < 300000) { cpu.cycles += 1000; alt.tick(); }
+  const r = alt.deck.rec; ok(r.length === 4 && r.map(x => x[0]).join() === '4,3,2,1', 'recorded the bytes written to port 7'); ok(Math.abs(r[2][1] - r[1][1] - 1 / 30) < 0.002, '300 baud: 1/30 s per byte'); }
+// ROM board: 88-PMC at F800h with one socket, wait states, writes ignored; the 2716 board at C000h
+{ const { alt } = machine(); ok(alt.peek(0xFD00) === 0xFF, 'empty socket reads FFh'); alt.pmc.place(0xFD00, [0x3E, 0x03]); ok(alt.peek(0xFD01) === 0x03 && alt.pmc.sockets[5], 'socket F at FD00h');
+  alt.write(0xFD00, 0); ok(alt.peek(0xFD00) === 0x3E, 'a PROM ignores writes'); ok(alt.readWaits('M1', 0xFD00) === 1 && alt.readWaits('MW', 0xFD00) === 0 && alt.readWaits('M1', 0x100) === 0, 'one wait state on reads of the board');
+  alt.pmc.setKind('2716'); alt.pmc.setBase(0xC000); ok(alt.pmc.covers(0xFFFF) && !alt.pmc.covers(0xBFFF) && alt.readWaits('M1', 0xC000) === 0, '16K of 2716s at C000h'); alt.pmc.place(0xC800, [0xAA]); ok(alt.pmc.sockets[1] && alt.peek(0xC800) === 0xAA, 'second 2716 at C800h'); }
+// typed text waits after a CR until the program's output is quiet (BASIC drops keys typed while it runs)
+{ const { alt } = machine(); const s = alt.sio[0]; alt.output(0x10, 0x15); s.send([0x0D, 0x41], true); let t = 0; alt.now = () => t;
+  s.tick(0); ok(s.readData(0) === 0x0D, 'CR delivered'); t = 20000; s.tick(t); ok(!s.rdrf, 'next key held right after CR'); t = 220000; s.tick(t); ok(s.rdrf && s.readData(t) === 0x41, 'then delivered'); }
 console.log(bad ? bad + ' failures' : 'All Altair checks pass');
 process.exit(bad ? 1 : 0);

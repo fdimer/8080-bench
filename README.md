@@ -23,12 +23,21 @@ and the 88-2SIO documentation, as a reference for building a real Altair clone.
   goes to a terminal; paper tape images can be read through it. An optional interrupt jumper
   raises INT, which runs RST 7.
 - **Clock:** the 8080 runs at 2 MHz, in real time, or at full speed.
+- **88-ACR cassette interface:**
+  - Its UART is at ports 6 and 7: 300 baud, 8 data bits, 1 stop bit, with active-low ready bits as on
+    the 88-SIO.
+  - The modem's tones are 2400 Hz for a 1 and 1850 Hz for a 0.
+  - Recordings (WAV, MP3…) are demodulated by tone energy; byte images play as 300-baud tapes.
+  - What a program writes to the ACR can be recorded and saved as WAV or bytes.
+- **ROM board:** the 88-PMC (eight 1702A, 2K, with 0–3 wait states through XRDY), or an EPROM board of
+  eight 2716s (16K) for MITS ROM BASIC. ROM files load by address (Intel HEX) or per socket, and stay
+  in your browser only.
 
 The bench's pinout, bus timing, disassembly, memory and debugging panels stay underneath. MITS
 software (BASIC, the loaders) is not included.
 
 ```
-node tests/altair-test.js    # memory boards, protect, sense switches, the jammed JMP/NOP, the 2SIO
+node tests/altair-test.js    # memory, protect, sense switches, the jammed JMP/NOP, the 2SIO, the ACR and its modem, the ROM board
 ```
 
 # 8080 Bench
