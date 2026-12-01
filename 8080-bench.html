@@ -1,0 +1,1752 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>8080 Bench</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: pinout and program on the left, disassembly next, memory, then a collapsible column with registers, bus timing and system. */
+:root {
+  --bg: #e7eaee;
+  --panel: #f8f9fb;
+  --panel2: #eef1f4;
+  --ink: #17202a;
+  --muted: #5b6876;
+  --line: #ccd3db;
+  --chip: #262a31;
+  --chip-ink: #d6dbe1;
+  --chip-num: #8b939d;
+  --hi: #e08f00;
+  --hi-ink: #3a2500;
+  --lo: #37475a;
+  --lo-ink: #e6ebf0;
+  --z: #a3acb6;
+  --sel: #2471a8;
+  --sel-soft: #d7e7f3;
+  --warn: #b5440f;
+  --warn-soft: #f6e1d6;
+  --ok: #2c7a4b;
+  --btn: #17202a;
+  --btn-ink: #f8f9fb;
+  --font-ui: "IBM Plex Sans Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121519; --panel: #1a1e24; --panel2: #20252c; --ink: #e3e7ec; --muted: #949fab; --line: #313840;
+    --chip: #0b0d10; --chip-ink: #d6dbe1; --chip-num: #6f7883;
+    --hi: #f2a516; --hi-ink: #2a1a00; --lo: #4d5f74; --lo-ink: #eef2f6; --z: #59636e;
+    --sel: #5aa6dd; --sel-soft: #1d3446; --warn: #f08a5d; --warn-soft: #3a2219; --ok: #5cc28a;
+    --btn: #e3e7ec; --btn-ink: #121519; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121519; --panel: #1a1e24; --panel2: #20252c; --ink: #e3e7ec; --muted: #949fab; --line: #313840;
+  --chip: #0b0d10; --chip-ink: #d6dbe1; --chip-num: #6f7883;
+  --hi: #f2a516; --hi-ink: #2a1a00; --lo: #4d5f74; --lo-ink: #eef2f6; --z: #59636e;
+  --sel: #5aa6dd; --sel-soft: #1d3446; --warn: #f08a5d; --warn-soft: #3a2219; --ok: #5cc28a;
+  --btn: #e3e7ec; --btn-ink: #121519; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: 14px; line-height: 1.4; }
+.wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 14px 28px; max-width: 1920px; margin: 0 auto; }
+#btnMaster { color: var(--warn); }
+#btnMaster.armed { background: var(--warn); border-color: var(--warn); color: #fff; }
+.mono, input.mono, textarea { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+header.top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-bottom: 12px; }
+header.top h1 { font-size: 22px; font-weight: 700; letter-spacing: 0.02em; margin: 0; }
+header.top h1 span { color: var(--muted); font-weight: 500; }
+.status { font-family: var(--font-mono); font-size: 12.5px; padding: 4px 10px; border-radius: 3px; background: var(--panel2); border: 1px solid var(--line); }
+.status.warn { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); }
+.status.run { border-color: var(--ok); color: var(--ok); }
+.counters { margin-left: auto; display: flex; gap: 16px; font-size: 12.5px; color: var(--muted); }
+.counters b { color: var(--ink); font-family: var(--font-mono); font-weight: 500; }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+button { font-family: var(--font-ui); font-size: 14px; font-weight: 600; letter-spacing: 0.02em; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 4px; padding: 7px 13px; cursor: pointer; }
+button:hover { border-color: var(--muted); }
+button.primary { background: var(--btn); color: var(--btn-ink); border-color: var(--btn); }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .pin:focus-visible, .dis-row:focus-visible { outline: 2px solid var(--sel); outline-offset: 2px; }
+button kbd { font-family: var(--font-mono); font-size: 11px; opacity: 0.6; margin-left: 6px; font-weight: 400; }
+select, input[type=text] { font-family: var(--font-ui); font-size: 14px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; }
+input.mono { font-size: 13px; }
+label.inline { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
+
+.grid { display: grid; grid-template-columns: minmax(340px, 440px) minmax(280px, 1fr) minmax(350px, 1.1fr) auto; gap: 14px; align-items: start; }
+.side { display: flex; flex-direction: column; align-items: flex-end; gap: 14px; min-width: 0; }
+.side .panel { width: 380px; max-width: 100%; }
+.panel h2 .fold { order: 99; margin-left: 6px; padding: 0 7px; font-size: 14px; line-height: 20px; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.panel h2 .fold:hover { color: var(--ink); }
+.side .panel.collapsed { width: 40px; padding: 10px 6px; cursor: pointer; }
+.side .panel.collapsed > :not(h2), .side .panel.collapsed h2 .aside { display: none; }
+.side .panel.collapsed h2 { writing-mode: vertical-rl; margin: 0; gap: 10px; }
+.side .panel.collapsed h2 .fold { order: -1; margin: 0; writing-mode: horizontal-tb; }
+@media (max-width: 1180px) { .grid { grid-template-columns: minmax(340px, 440px) minmax(0, 1fr); } .side { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: start; } .side .panel { flex: 1 1 380px; width: auto; } .side .panel.collapsed { flex: 0 0 auto; width: auto; padding: 10px 14px; } .side .panel.collapsed h2 { writing-mode: horizontal-tb; } }
+@media (max-width: 760px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px 14px; min-width: 0; }
+.panel h2 { font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+.panel h2 .aside { margin-left: auto; letter-spacing: 0.02em; text-transform: none; font-weight: 500; font-size: 12px; }
+.hint { color: var(--muted); font-size: 12.5px; margin: 8px 0 0; }
+
+/* chip */
+.chipwrap { overflow-x: auto; }
+svg.chip { display: block; width: 100%; max-width: 380px; margin: 0 auto; height: auto; }
+svg.chip text { font-family: var(--font-mono); }
+.body-rect { fill: var(--chip); }
+.pin .stub { stroke: none; }
+.pin.v1 .stub { fill: var(--hi); }
+.pin.v0 .stub { fill: var(--lo); }
+.pin.vz .stub { fill: transparent; stroke: var(--z); stroke-dasharray: 2 2; stroke-width: 1.2; }
+.pin.vp .stub { fill: #c23b2b; } .pin.vg .stub { fill: var(--muted); }
+.pin .sv { font-size: 9px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+.pin.v1 .sv { fill: var(--hi-ink); } .pin.v0 .sv { fill: var(--lo-ink); } .pin.vz .sv { fill: var(--muted); } .pin.vp .sv, .pin.vg .sv { fill: #fff; }
+.pin .nm { font-size: 11.5px; fill: var(--ink); dominant-baseline: central; }
+.pin .num { font-size: 9px; fill: var(--chip-num); dominant-baseline: central; }
+.pin .ov { text-decoration: overline; }
+.pin.input { cursor: pointer; }
+.pin.input .ring { fill: none; stroke: var(--sel); stroke-width: 1.4; rx: 3; }
+.pin.input:hover .ring { stroke-width: 2.4; }
+.pin.input .nm { fill: var(--sel); font-weight: 600; }
+.pin.changed .stub { filter: drop-shadow(0 0 3px var(--hi)); }
+.chiptitle { fill: var(--chip-ink); font-family: var(--font-ui) !important; font-weight: 700; letter-spacing: 0.1em; }
+.chipsub { fill: var(--chip-num); font-size: 9.5px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); margin-top: 8px; justify-content: center; }
+.legend i { display: inline-block; width: 16px; height: 9px; border-radius: 2px; vertical-align: -1px; margin-right: 5px; }
+.legend .lh { background: var(--hi); } .legend .ll { background: var(--lo); } .legend .lz { border: 1.2px dashed var(--z); }
+.legend .li { border: 1.6px solid var(--sel); }
+.busread { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin-top: 12px; font-size: 13px; padding: 10px 12px; background: var(--panel2); border-radius: 4px; }
+.busread dt { color: var(--muted); }
+.busread dd { margin: 0; font-family: var(--font-mono); }
+
+/* registers */
+.regs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.reg { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.reg label { font-size: 11.5px; color: var(--muted); letter-spacing: 0.04em; }
+.reg input { width: 100%; font-family: var(--font-mono); font-size: 15px; padding: 4px 6px; background: var(--panel2); border: 1px solid transparent; border-radius: 3px; color: var(--ink); }
+.reg input:hover { border-color: var(--line); }
+.reg input.chg { color: var(--warn); font-weight: 600; }
+.reg.wide input { font-size: 15px; }
+.regs-sep { grid-column: 1 / -1; height: 1px; background: var(--line); margin: 2px 0; }
+.flags { display: flex; gap: 4px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
+.flags span.lbl { font-size: 11.5px; color: var(--muted); margin-right: 4px; }
+.flag { width: 30px; padding: 4px 0; text-align: center; font-family: var(--font-mono); font-size: 12px; border-radius: 3px; border: 1px solid var(--line); background: var(--panel2); color: var(--muted); cursor: pointer; }
+.flag.on { background: var(--hi); border-color: var(--hi); color: var(--hi-ink); font-weight: 600; }
+.cpuinfo { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+.cpuinfo b { color: var(--ink); font-family: var(--font-mono); font-weight: 500; }
+.cpuinfo select { padding: 2px 4px; font-size: 12.5px; }
+
+/* timing */
+.timing-wrap { overflow-x: auto; }
+table.timing { border-collapse: collapse; font-size: 11.5px; }
+table.timing th, table.timing td { padding: 0; text-align: center; }
+table.timing th.rl { text-align: right; padding-right: 8px; color: var(--muted); font-weight: 500; white-space: nowrap; position: sticky; left: 0; background: var(--panel); }
+table.timing .cyc th { font-size: 10.5px; color: var(--muted); font-weight: 600; letter-spacing: 0.04em; border-left: 1px solid var(--line); padding: 0 4px 2px; white-space: nowrap; }
+table.timing .tlab th { font-family: var(--font-mono); font-weight: 400; color: var(--muted); padding-bottom: 3px; min-width: 30px; }
+table.timing td.w { height: 18px; position: relative; }
+table.timing td.w::after { content: ""; position: absolute; left: 0; right: 0; height: 2px; background: var(--ink); }
+table.timing td.w.hi::after { top: 3px; } table.timing td.w.lo::after { bottom: 3px; background: var(--lo); }
+table.timing td.w.zz::after { top: 8px; background: var(--z); }
+table.timing td.w.edge { box-shadow: inset 2px 0 0 -0px var(--ink); }
+table.timing td.w.edge.lo, table.timing td.w.edge.hi { background-image: linear-gradient(var(--ink), var(--ink)); background-size: 2px 12px; background-position: left 3px; background-repeat: no-repeat; box-shadow: none; }
+table.timing td.hx { font-family: var(--font-mono); font-size: 10.5px; height: 18px; color: var(--ink); border-left: 1px solid var(--line); padding: 0 2px; }
+table.timing td.hx.zz { color: var(--z); }
+table.timing .cur { background-color: var(--sel-soft); }
+table.timing th.cur { color: var(--sel); font-weight: 600; }
+.tnow { font-size: 13px; margin-bottom: 8px; }
+.tnow b { font-family: var(--font-mono); font-weight: 600; }
+
+/* disassembly */
+.dis { font-family: var(--font-mono); font-size: 13px; }
+.dis-row { display: grid; grid-template-columns: 18px 46px 92px minmax(0, 1fr); align-items: center; gap: 4px; padding: 2px 6px; border-radius: 3px; cursor: pointer; }
+.dis-row:hover { background: var(--panel2); }
+.dis-row .bp { width: 10px; height: 10px; border-radius: 50%; border: 1px solid transparent; }
+.dis-row:hover .bp { border-color: var(--warn); }
+.dis-row.isbp .bp { background: var(--warn); border-color: var(--warn); }
+.dis-row.isbpa .bp { background: transparent; border: 2.5px solid var(--warn); }
+.bpkey { display: inline-block; width: 9px; height: 9px; border-radius: 50%; vertical-align: -1px; margin: 0 3px 0 6px; background: var(--warn); }
+.bpkey.after { background: transparent; border: 2px solid var(--warn); }
+.dis-row .ad { color: var(--muted); }
+.dis-row .by { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; }
+.dis-row .mn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dis-row.pc { background: var(--sel-soft); }
+.dis-row.pc .ad { color: var(--sel); font-weight: 600; }
+.dis-row.exec { background: var(--warn-soft); }
+.dis-row .unm { color: var(--z); }
+
+/* memory */
+.memhead { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+.memhead input { width: 70px; }
+.memhead button { padding: 5px 9px; }
+.memgrid-wrap { overflow-x: auto; }
+table.mem { border-collapse: collapse; font-family: var(--font-mono); font-size: 12px; }
+table.mem td { padding: 1px 3px; text-align: center; white-space: nowrap; }
+table.mem td.ma { color: var(--muted); padding-right: 8px; text-align: left; }
+table.mem td.b { cursor: pointer; border-radius: 2px; min-width: 22px; }
+table.mem td.b:hover { outline: 1px solid var(--line); }
+table.mem td.b.pc { background: var(--sel-soft); color: var(--sel); font-weight: 600; }
+table.mem td.b.sp { box-shadow: inset 0 -2px 0 var(--hi); }
+table.mem td.b.wr { background: var(--hi); color: var(--hi-ink); }
+table.mem td.b.un { color: var(--z); cursor: default; }
+table.mem td.b.gap { padding-left: 8px; }
+table.mem td.asc { color: var(--muted); padding-left: 10px; letter-spacing: 0.04em; }
+table.mem input { width: 24px; font-family: var(--font-mono); font-size: 12px; padding: 0; text-align: center; border: 1px solid var(--sel); background: var(--panel); color: var(--ink); }
+
+/* loader */
+textarea { width: 100%; min-height: 210px; resize: vertical; font-size: 12.5px; line-height: 1.5; background: var(--panel2); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 10px; }
+.bmpbands { background: var(--panel2); border-radius: 6px; padding: 8px; max-height: 600px; overflow-y: auto; }
+.bmpband + .bmpband { margin-top: 10px; }
+.bmpband .cap { font-family: var(--font-mono); font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+.bmpband canvas { display: block; max-width: 100%; height: auto; image-rendering: pixelated; image-rendering: crisp-edges; cursor: crosshair; }
+.bmp-read { margin-top: 8px; font-size: 12.5px; min-height: 18px; color: var(--muted); font-family: var(--font-mono); }
+.bmp-read b { color: var(--ink); }
+.dumprow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.msg { font-size: 12.5px; margin-top: 8px; font-family: var(--font-mono); min-height: 1.4em; }
+.msg.err { color: var(--warn); } .msg.ok { color: var(--ok); }
+.fieldgrid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: center; }
+.fieldgrid label { color: var(--muted); font-size: 13px; }
+.fieldgrid select, .fieldgrid input { min-width: 0; width: 100%; }
+
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; padding: 4px 12px; font-size: 12.5px; background: var(--panel); color: var(--muted); }
+.seg button[aria-selected="true"] { background: var(--btn); color: var(--btn-ink); }
+.seg button + button { border-left: 1px solid var(--line); }
+textarea { tab-size: 8; }
+textarea.drop { border-color: var(--sel); box-shadow: 0 0 0 2px var(--sel-soft); }
+/* io */
+.latches { display: flex; flex-direction: column; gap: 6px; }
+.latch { display: grid; grid-template-columns: 70px auto 1fr; gap: 10px; align-items: center; font-family: var(--font-mono); font-size: 12.5px; }
+.leds { display: flex; gap: 3px; }
+.led { width: 11px; height: 11px; border-radius: 50%; background: var(--panel2); border: 1px solid var(--line); }
+.led.on { background: var(--hi); border-color: var(--hi); box-shadow: 0 0 5px var(--hi); }
+.iolog { font-family: var(--font-mono); font-size: 12px; color: var(--muted); max-height: 140px; overflow-y: auto; margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.iolog div b { color: var(--ink); font-weight: 500; }
+.empty { color: var(--muted); font-size: 12.5px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* scrolling views */
+.vscroll { position: relative; overflow: auto; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); overscroll-behavior: contain; }
+.vscroll .vspace { position: relative; }
+.vscroll .vrows { position: absolute; left: 0; top: 0; }
+#disView { height: 418px; } #memView { height: 344px; }
+table.mem td { padding: 1px 2px; } table.mem td.b { min-width: 20px; } table.mem td.b.gap { padding-left: 6px; } table.mem td.asc { padding-left: 8px; letter-spacing: 0; } table.mem td.ma { padding-right: 6px; }
+#disView .vrows { right: 0; }
+.dis-row { height: 22px; box-sizing: border-box; }
+.dis-row.gaprow { cursor: default; }
+table.mem tr { height: 20px; }
+.counters .pcv b { color: var(--sel); font-weight: 600; }
+/* register stops */
+.reg { position: relative; }
+.reg .rl { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0; }
+.reg .rl label { flex: 1 1 auto; min-width: 0; }
+.reg .rl { align-items: flex-end; }
+.stopbtn { flex: none; padding: 0 5px; font-family: var(--font-mono); font-size: 10.5px; font-weight: 500; line-height: 16px; letter-spacing: 0; border-radius: 3px; color: var(--muted); background: transparent; border: 1px solid transparent; }
+.reg:not(:hover) .stopbtn:not(.on):not(:focus-visible) { opacity: 0.4; }
+.stopbtn:hover { border-color: var(--line); color: var(--ink); }
+.stopbtn.on { color: var(--warn); border-color: var(--warn); font-weight: 600; }
+.reg.hit input { outline: 2px solid var(--warn); outline-offset: 1px; }
+.stoppop { position: absolute; z-index: 20; top: 100%; left: 0; margin-top: 4px; width: max-content; max-width: 280px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); padding: 10px 12px; font-size: 12.5px; color: var(--ink); }
+.stoppop.right { left: auto; right: 0; }
+.stoppop label { display: flex; align-items: center; gap: 6px; }
+.stoppop input { width: 64px; font-size: 13px; padding: 4px 6px; }
+.stoppop .row { margin-top: 8px; gap: 8px; }
+.stoppop button { padding: 4px 12px; font-size: 13px; }
+.stoppop .msg { margin-top: 6px; min-height: 0; }
+/* debug pane */
+.dbgadd { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dbgadd .dbgf { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
+.dbgadd select, .dbgadd input { padding: 4px 6px; font-size: 13px; }
+.dbgadd input { width: 62px; }
+.dbgadd button { padding: 5px 14px; }
+.dbglist { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow-y: auto; }
+.dbg-item { display: grid; grid-template-columns: 82px minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 2px 2px 2px 8px; border-radius: 4px; background: var(--panel2); }
+.dbg-item .kind { color: var(--muted); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap; }
+.dbg-item .go { all: unset; cursor: pointer; font-family: var(--font-mono); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); border-radius: 2px; }
+.dbg-item .go:hover { text-decoration: underline; }
+.dbg-item .go:focus-visible { outline: 2px solid var(--sel); }
+.dbg-item .x { padding: 0 8px; font-size: 15px; line-height: 22px; border-color: transparent; background: transparent; color: var(--muted); }
+.dbg-item .x:hover { color: var(--warn); border-color: var(--line); }
+.dbg-item.hit { background: var(--warn-soft); box-shadow: inset 3px 0 0 var(--warn); }
+.dbglist .empty { padding: 4px 0; list-style: none; }
+.dbgfoot { display: flex; justify-content: flex-end; margin-top: 8px; }
+.dbgfoot button { padding: 4px 10px; font-size: 12.5px; }
+table.mem td.b.mw { box-shadow: inset 0 0 0 1.5px var(--warn); }
+.pinpop { position: absolute; z-index: 30; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2); padding: 8px 10px; font-size: 12.5px; min-width: 220px; max-width: 300px; }
+.pinpop .ttl { font-weight: 600; margin-bottom: 2px; }
+.pinpop .sub { color: var(--muted); margin-bottom: 6px; font-family: var(--font-mono); font-size: 11.5px; }
+.pinpop .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.pinpop button { padding: 4px 10px; font-size: 12.5px; }
+.pinpop .note { color: var(--muted); margin-top: 6px; font-size: 11.5px; line-height: 1.35; }
+#cpuFig { position: relative; margin: 0; }
+#cpuFig .pin.bus { cursor: pointer; }
+#cpuFig .pin.bus .ring { fill: none; stroke: var(--line); stroke-width: 1.2; }
+#cpuFig .pin.bus:hover .ring { stroke: var(--sel); stroke-width: 2; }
+#cpuFig .pin.forced .ring { stroke: var(--warn); stroke-width: 2.6; stroke-dasharray: 4 2; }
+#cpuFig .pin.forced .nm { fill: var(--warn); }
+#cpuFig .pin.forced.fz .ring { stroke-dasharray: 2 3; }
+#cpuFaults { display: block; text-align: center; margin-top: 2px; color: var(--warn); font-size: 12px; }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <h1>8080 Bench <span>· CPU and bus debugger</span></h1>
+    <div id="status" class="status">Ready</div>
+    <div class="counters">
+      <span>T-states <b id="cntT">0</b></span>
+      <span class="pcv">PC <b id="cntPC">0000h</b></span>
+      <span>Instructions <b id="cntI">0</b></span>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <button id="btnReset">Reset CPU</button>
+    <button id="btnMaster" type="button" title="Clears ROM, RAM, every breakpoint and stop, and returns all input pins to their normal level, then resets the CPU. Your source in the editor is kept.">Master reset</button>
+    <button id="btnClock" class="primary" title="Pulse the clock once (φ1 then φ2): advances one T-state">Clock 1 T-state<kbd>C</kbd></button>
+    <button id="btnStep" class="primary" title="Run until the current instruction finishes">Step instruction<kbd>S</kbd></button>
+    <button id="btnRun">Run<kbd>R</kbd></button>
+    <label class="inline" for="speed">Speed
+      <select id="speed">
+        <option value="5">Clock 5 Hz</option>
+        <option value="50">Clock 50 Hz</option>
+        <option value="1000">Clock 1 kHz</option>
+        <option value="5000">Clock 5 kHz</option>
+        <option value="10000">Clock 10 kHz</option>
+        <option value="max" selected>Full speed</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="grid">
+    <div class="col">
+      <section class="panel">
+        <h2>Pinout <span class="aside">40-pin DIP · top view</span></h2>
+        <figure id="cpuFig"><div class="chipwrap"><svg class="chip" id="chip" viewBox="0 0 380 540" role="group" aria-label="8080 pinout"></svg></div><div class="mono" id="cpuFaults"></div></figure>
+        <div class="legend">
+          <span><i class="lh"></i>High (1)</span><span><i class="ll"></i>Low (0)</span><span><i class="lz"></i>Floating (Z)</span><span><i class="li"></i>Input: click to toggle</span>
+        </div>
+        <dl class="busread">
+          <dt>Machine cycle</dt><dd id="brCycle">–</dd>
+          <dt>Address bus</dt><dd id="brAddr">–</dd>
+          <dt>Data bus</dt><dd id="brData">–</dd>
+          <dt>Status latch</dt><dd id="brStatus">–</dd>
+        </dl>
+        <p class="hint">Clicking φ1 or φ2 pulses one clock (one T-state). INT is active high and level-sensitive: it is taken at the end of an instruction while INTE is high. READY low at T2 inserts wait states (WAIT goes high); HOLD high floats the buses at the end of the current machine cycle (HLDA goes high); RESET high holds the CPU in reset. During T1 of every machine cycle SYNC is high and the data bus carries the status byte, shown decoded as the status latch: what an 8228 or 8212 holds for the rest of the system, and what an Altair front panel lights.</p>
+        <p class="hint">Click an address, data or control pin (DBIN, WR, SYNC, WAIT, INTE, HLDA) to give it a fault, or right-click an input or a clock phase: disconnected (it floats high, so the memory and ports see a 1), or held high or low. With no other chips on this bench, each pin is a line of its own; an address pin fault makes every access go to the wrong place, a data pin fault changes that bit of every byte read or written; a fault on an input overrides the level you set, and one on a clock phase stops the clock. Faults are listed under the chip and in the Debug pane, and removed there.</p>
+      </section>
+
+      <section class="panel">
+        <h2>Program
+          <span class="aside seg" role="tablist" aria-label="Input format">
+            <button id="modeAsm" role="tab" aria-selected="true">Assembly</button><button id="modeHex" role="tab" aria-selected="false">Hex</button>
+          </span></h2>
+        <textarea id="asmIn" spellcheck="false" aria-label="8080 assembly source"></textarea>
+        <textarea id="hexIn" spellcheck="false" aria-label="Hexadecimal machine code" hidden></textarea>
+        <div class="row">
+          <label class="inline" for="loadAddr" id="loadAddrWrap" title="Where the code goes in memory. Set this to the start of ROM in your system's memory map.">Load at <input id="loadAddr" type="text" class="mono" value="0000" size="5" maxlength="4">h</label>
+          <label class="inline"><input type="checkbox" id="clearFirst" checked> Clear memory first</label>
+          <label class="inline"><input type="checkbox" id="resetAfter" checked> Reset CPU after loading</label>
+        </div>
+        <div class="row"><button id="btnLoad" class="primary">Assemble and load</button><button id="btnImport">Import file…</button><button id="btnToHex">Copy bytes to Hex tab</button><button id="btnRestoreAsm" hidden title="Put back the assembly source that was there before the last hex load">Restore previous source</button>
+          <input type="file" id="fileIn" hidden></div>
+        <div class="msg" id="loadMsg"></div>
+        <p class="hint" id="hintAsm">Intel 8080 mnemonics (<span class="mono">MOV A,M</span>, <span class="mono">MVI B,5</span>, <span class="mono">LXI H,1234H</span>), one instruction per line. Labels end with <span class="mono">:</span>; comments start with <span class="mono">;</span>. Directives: <span class="mono">ORG</span>, <span class="mono">EQU</span>, <span class="mono">SET</span>, <span class="mono">DB</span>, <span class="mono">DW</span>, <span class="mono">DS</span>, <span class="mono">END</span>. Numbers: <span class="mono">0FFH</span>, <span class="mono">377Q</span>, <span class="mono">1010B</span>, <span class="mono">0x1F</span>, <span class="mono">$1F</span>, <span class="mono">'A'</span>, and <span class="mono">$</span> for the current address. The undocumented duplicate opcodes (08h, CBh, D9h, DDh, EDh, FDh) run as the 8080 runs them but are never assembled. Code starts at the <b>Load at</b> address; an <span class="mono">ORG</span> in the source overrides it. Import a file with the button or by dropping it on the editor.</p>
+        <p class="hint" id="hintHex" hidden>Hex bytes separated by spaces or newlines. Text after <span class="mono">;</span> is ignored. Write <span class="mono">0100:</span> to continue loading at another address. Intel HEX files (lines starting with <span class="mono">:</span>) are also accepted and keep their own addresses. Raw binary ROM images (<span class="mono">.bin</span>, <span class="mono">.rom</span>) import here as hex. Import a file with the button or by dropping it on the editor.</p>
+      </section>
+
+      <section class="panel">
+        <h2>I/O ports <span class="aside">last value written by OUT</span></h2>
+        <div class="latches" id="latches"></div>
+        <div class="iolog" id="iolog"></div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="panel">
+        <h2>Disassembly <span class="aside">click a line to cycle:<span class="bpkey" aria-hidden="true"></span>break at<span class="bpkey after" aria-hidden="true"></span>break after · off</span></h2>
+        <div class="vscroll" id="disView" tabindex="0" aria-label="Disassembly"><div class="vspace"><div class="vrows dis" id="dis"></div></div></div>
+      </section>
+
+    </div>
+
+    <div class="col">
+      <section class="panel">
+        <h2>Memory
+          <span class="aside" id="memInfo"></span></h2>
+        <div class="memhead">
+          <label class="inline" for="memFrom">Go to <input id="memFrom" type="text" class="mono" value="0000" maxlength="4"></label>
+          <button id="memPC">Show PC</button>
+          <button id="memSP">Show SP</button>
+          <label class="inline"><input type="checkbox" id="memFollow" checked> Follow PC</label>
+        </div>
+        <div class="vscroll" id="memView" tabindex="0" aria-label="Memory"><div class="vspace"><table class="mem vrows" id="mem"></table></div></div>
+        <p class="hint">Scroll through all 64 KB. Click a byte to edit it. Blue marks the instruction being executed, amber marks bytes written by the last instruction, underline marks the top of the stack. With Follow PC ticked, each step brings the current instruction back into view; untick it to keep watching another area.</p>
+        <div class="dumprow">
+          <button id="memDumpBin" type="button" title="All 64 KB as the CPU sees it now, as one binary file (byte 0 is address 0000h)">Dump memory (.bin)</button>
+          <button id="memDumpTxt" type="button" title="A readable listing: the registers and a hex dump with characters, repeated rows collapsed">Memory listing (.txt)</button>
+        </div>
+        <div class="msg" id="memDumpMsg"></div>
+      </section>
+
+      <section class="panel" id="pBitmap">
+        <h2>Memory bitmap <span class="aside" id="bmpInfo"></span></h2>
+        <div class="bmpbands" id="bmpBands"></div>
+        <div class="bmp-read" id="bmpRead">Point at the bitmap to read a byte; click to show it in Memory.</div>
+        <p class="hint">Every bit of memory is one pixel. Each byte is a row of 8 pixels (bit 7 on the left) and each strip is one 256-byte page, read top to bottom; each band holds 8K. Empty memory is blank, machine code looks like noise, and tables and text show regular patterns, so you can see at a glance where a program and its data sit and watch memory change as it runs. The red mark is the program counter and the blue mark the stack pointer.</p>
+      </section>
+    </div>
+
+    <div class="side">
+      <section class="panel" id="pRegs">
+        <h2>Registers <button class="fold" type="button" aria-expanded="true" title="Collapse">»</button><span class="aside" id="regNote"></span></h2>
+        <div class="regs" id="regs"></div>
+        <div class="flags" id="flags"><span class="lbl">F</span></div>
+        <div class="cpuinfo">
+          <span>INTE <b id="inte">0</b></span>
+          <span>State <b id="cpuState">running</b></span>
+        </div>
+        <p class="hint">Click <b>stop</b> beside a register to halt when it changes to a value you choose, in any run mode. In the flags, bit 1 always reads 1 and bits 3 and 5 always read 0, as PUSH PSW shows them.</p>
+      </section>
+
+      <section class="panel" id="pDebug">
+        <h2>Debug<button class="fold" type="button" aria-expanded="true" title="Collapse">»</button> <span class="aside" id="dbgCount"></span></h2>
+        <div class="dbgadd">
+          <select id="dbgType" aria-label="Kind of debug point">
+            <option value="mem">Memory stop</option>
+            <option value="pin">Pin stop</option>
+            <option value="abus">Address bus value</option>
+            <option value="dbus">Data bus value</option>
+            <option value="at">Break at address</option>
+            <option value="after">Break after address</option>
+          </select>
+          <span class="dbgf" id="dbgAddrF"><input id="dbgAddr" type="text" class="mono" maxlength="4" placeholder="addr" aria-label="Address in hex" spellcheck="false" autocomplete="off">h</span>
+          <span class="dbgf" id="dbgMemF"><select id="dbgMemCond" aria-label="Memory condition"><option value="any">changes</option><option value="to">changes to</option></select><input id="dbgMemVal" type="text" class="mono" maxlength="2" placeholder="00" aria-label="Value in hex" spellcheck="false" autocomplete="off" hidden></span>
+          <span class="dbgf" id="dbgBusF" hidden><input id="dbgBusVal" type="text" class="mono" maxlength="2" placeholder="00" aria-label="Data bus value in hex" spellcheck="false" autocomplete="off">h</span>
+          <span class="dbgf" id="dbgPinF" hidden><select id="dbgPin" aria-label="Pin"></select><select id="dbgEdge" aria-label="Pin condition"><option value="any">changes</option><option value="rise">goes high</option><option value="fall">goes low</option></select></span>
+          <button id="dbgAdd" class="primary" type="button">Add</button>
+        </div>
+        <div class="msg" id="dbgMsg"></div>
+        <ul class="dbglist" id="dbgList"></ul>
+        <div class="dbgfoot"><button id="dbgClear" type="button" hidden>Clear all</button></div>
+        <p class="hint">Every breakpoint and stop appears here, including those set from the disassembly and registers; click one to jump to it. A memory stop halts after the instruction that changes the byte. A pin or bus stop halts on the clock where the pin changes or the bus takes the value, so while one is set, full speed runs clock by clock and is slower.</p>
+      </section>
+
+      <section class="panel" id="pTiming">
+        <h2>Bus timing <button class="fold" type="button" aria-expanded="true" title="Collapse">»</button><span class="aside">current instruction</span></h2>
+        <div class="tnow" id="tnow">–</div>
+        <div class="timing-wrap"><table class="timing" id="timing"></table></div>
+      </section>
+
+      <section class="panel" id="pSystem">
+        <h2>System<button class="fold" type="button" aria-expanded="true" title="Collapse">»</button></h2>
+        <div class="fieldgrid">
+          <label for="memSize">Installed memory</label>
+          <select id="memSize">
+            <option value="1024">1 KB (0000–03FF)</option>
+            <option value="2048">2 KB (0000–07FF)</option>
+            <option value="4096" selected>4 KB (0000–0FFF)</option>
+            <option value="8192">8 KB (0000–1FFF)</option>
+            <option value="16384">16 KB (0000–3FFF)</option>
+            <option value="32768">32 KB (0000–7FFF)</option>
+            <option value="49152">48 KB (0000–BFFF)</option>
+            <option value="65536">64 KB (0000–FFFF)</option>
+          </select>
+          <label for="unmapped">Above top of memory</label>
+          <select id="unmapped">
+            <option value="ff">Reads return FFh, writes ignored</option>
+            <option value="mirror">Mirrors installed memory</option>
+          </select>
+          <label for="intVec">Data bus during INTA</label>
+          <input id="intVec" type="text" class="mono" value="FF" size="3" maxlength="2" title="Instruction the interrupting device places on the bus, normally an RST: C7h is RST 0 … FFh is RST 7. FFh is also what a floating bus reads, as on an Altair with no interrupt controller.">
+          <label for="inDefault">IN reads return</label>
+          <input id="inDefault" type="text" class="mono" value="FF" size="3" maxlength="2" title="Byte returned by IN for ports with no value set below">
+        </div>
+        <div class="row">
+          <label class="inline" for="portNo">Port <input id="portNo" type="text" class="mono" value="02" size="3" maxlength="2"></label>
+          <label class="inline" for="portVal">returns <input id="portVal" type="text" class="mono" value="5A" size="3" maxlength="2"></label>
+          <button id="btnPort">Set input port</button>
+        </div>
+        <div class="msg" id="portList"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script src="src/i8080core.js"></script>
+<script src="src/i8080asm.js"></script>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const SAMPLE_ASM = `; Sample program: counts on output port 01H
+; and keeps a copy of the count in memory.
+; Code starts at the Load at address (or use ORG).
+PORT    EQU  01H
+start:  LXI  SP,1000H       ; stack at top of 4 KB
+        MVI  A,0
+loop:   OUT  PORT
+        INR  A
+        STA  count
+        CALL copy
+        JMP  loop
+
+copy:   MOV  B,A            ; subroutine
+        RET
+
+count:  DB   0              ; RAM variable
+`;
+const SAMPLE = `; Sample program: counts on output port 01H
+; and keeps a copy of the count at 0100H.
+31 00 10   ; 0000  LXI SP,1000H
+3E 00      ; 0003  MVI A,00H
+D3 01      ; 0005  loop: OUT 01H
+3C         ; 0007  INR A
+32 00 01   ; 0008  STA 0100H
+CD 11 00   ; 000B  CALL 0011H
+C3 05 00   ; 000E  JMP loop
+47         ; 0011  sub: MOV B,A
+C9         ; 0012  RET
+`;
+
+// ---------- system ----------
+const mem = new Uint8Array(65536);
+let memSize = 4096, mirror = false;
+const portIn = new Map();
+let inDefault = 0xFF;
+const portOut = new Map();
+const ioLog = [];
+let lastWrites = new Set();
+
+const bus = {
+  read(a) { if (a < memSize) return mem[a]; return mirror ? mem[a % memSize] : 0xFF; },
+  write(a, v) { disDirty = true; if (a < memSize) mem[a] = v; else if (mirror) mem[a % memSize] = v; },
+  input(p) { const lo = p & 0xFF; const v = portIn.has(lo) ? portIn.get(lo) : inDefault; ioLog.push({ dir: 'IN', p: lo, v, t: tTotal }); trimLog(); return v; },
+  output(p, v) { portOut.set(p & 0xFF, v); ioLog.push({ dir: 'OUT', p: p & 0xFF, v, t: tTotal }); trimLog(); }
+};
+function trimLog() { if (ioLog.length > 60) ioLog.splice(0, ioLog.length - 60); }
+const cpu = new I8080(bus);
+
+// ---------- pin faults on the processor's bus pins ----------
+// With no other chips on this bench, each pin is a line of its own: a fault is the pin disconnected (it floats high:
+// the memory and ports see a 1 there) or held high or low. pinF[pin] = 'z', 1 or 0.
+const pinF = {}, FAULT_BUS = ['A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9', 'A10', 'A11', 'A12', 'A13', 'A14', 'A15', 'D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7'];
+// control outputs that the memory and ports on this bench use: DBIN (data bus in, active high) and /WR (active low)
+const FAULT_CTL = { DBIN: 'Held low: nothing is ever read: memory and port reads float to FFh. Held high or disconnected: reads work as normal (on a real board the memory would also drive the bus during writes).',
+  WR: 'Held high or disconnected: nothing is ever written: memory and port writes are lost.' };
+const CTL_NO_LOW = new Set(['WR']);
+// the input pins and the two clock phases carry faults too: a click on an input still toggles it (a clock phase
+// pulses the clock); the fault menu is on a right-click. A fault on an input overrides the level you set.
+const FAULT_IN = { INT: 'Held high or disconnected: an interrupt is asked for all the time (taken whenever INTE is high). Held low: no interrupt ever reaches the CPU.',
+  HOLD: 'Held high or disconnected: the CPU gives up the bus and never gets it back. Held low: no device can take the bus.',
+  READY: 'Held low: every machine cycle waits for ever. Held high or disconnected: the CPU never waits.',
+  RESET: 'Held high or disconnected: the CPU stays in reset. Held low: it cannot be reset from this pin.',
+  PHI1: 'Any fault on a clock phase stops the clock: the CPU stands still.', PHI2: 'Any fault on a clock phase stops the clock: the CPU stands still.' };
+const FAULT_OUT = { SYNC: 'Nothing on this bench listens to SYNC: the pin shows the level, and the CPU carries on. On a real board the status byte would no longer be latched.',
+  WAIT: 'Nothing on this bench listens to WAIT: the pin shows the level, and the CPU carries on.',
+  INTE: 'Nothing on this bench listens to INTE: the pin shows the level, and the CPU carries on.',
+  HLDA: 'Nothing on this bench listens to HLDA: the pin shows the level, and the CPU carries on.' };
+const clockFault = () => 'PHI1' in pinF || 'PHI2' in pinF;
+const pinLv = n => n in pinF ? (pinF[n] === 'z' ? 1 : pinF[n]) : undefined;
+function fA(a) { for (const n in pinF) { const m = /^A(\d+)$/.exec(n); if (m) a = pinLv(n) ? a | 1 << +m[1] : a & ~(1 << +m[1]); } return a & 0xFFFF; }
+function fD(v) { for (const n in pinF) { const m = /^D(\d)$/.exec(n); if (m) v = pinLv(n) ? v | 1 << +m[1] : v & ~(1 << +m[1]); } return v & 0xFF; }
+const pinFaulty = () => { for (const k in pinF) return true; return false; };
+{ const r = bus.read.bind(bus), w = bus.write.bind(bus), i = bus.input.bind(bus), o = bus.output.bind(bus);
+  // an 8080 port number appears on both A7–A0 and A15–A8; the ports on this bench decode A7–A0
+  bus.read = a => { if (!pinFaulty()) return r(a); if (pinLv('DBIN') === 0) return fD(0xFF); return fD(r(fA(a))); };
+  bus.write = (a, v) => { if (!pinFaulty()) return w(a, v); if (pinLv('WR') === 1) return; w(fA(a), fD(v)); };
+  bus.input = p => { if (!pinFaulty()) return i(p); if (pinLv('DBIN') === 0) return fD(0xFF); return fD(i(fA((p << 8) | p) & 0xFF)); };
+  bus.output = (p, v) => { if (!pinFaulty()) return o(p, v); if (pinLv('WR') === 1) return; o(fA((p << 8) | p) & 0xFF, fD(v)); };
+}
+let pinPop = null;
+function closePinPop() { if (pinPop) { pinPop.remove(); pinPop = null; } }
+document.addEventListener('click', e => { if (pinPop && !pinPop.contains(e.target) && !e.target.closest('.pin.bus')) closePinPop(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePinPop(); });
+function setPinFault(n, v) { if (v === null) delete pinF[n]; else pinF[n] = v; disDirty = true; syncPins(); }
+const faultText = (n, v) => '8080 pin ' + pinLabel(n) + ' ' + (v === 'z' ? 'disconnected' : v ? 'stuck high' : 'stuck low');
+function faultMenu(name, ev) {
+  closePinPop();
+  const fig = $('cpuFig'), r = fig.getBoundingClientRect(), own = name in pinF ? pinF[name] : null, ctrl = name in FAULT_CTL;
+  const btn = (a, label, on) => `<button type="button" data-a="${a}"${on ? ' class="primary" aria-pressed="true"' : ''}>${label}</button>`;
+  const el = document.createElement('div'); el.className = 'pinpop'; fig.appendChild(el); pinPop = el;
+  const draw = () => {
+    const f = name in pinF ? pinF[name] : null;
+    el.innerHTML = `<div class="ttl">8080 · ${esc(pinLabel(name))}</div><div class="sub">a line of its own on this bench</div><div class="btns">${btn('n', 'Normal', f === null)}${btn('z', 'Disconnected', f === 'z')}${btn('1', 'High', f === 1)}${ctrl && CTL_NO_LOW.has(name) ? '' : btn('0', 'Low', f === 0)}</div>`
+      + `<div class="note">${name in FAULT_IN ? esc(FAULT_IN[name]) : name in FAULT_OUT ? esc(FAULT_OUT[name]) : ctrl ? esc(FAULT_CTL[name]) : /^A/.test(name) ? 'Every address the processor puts out has this bit forced: it reads and writes the wrong place.' : 'Every byte that passes this pin, read or written, has this bit forced.'} A disconnected pin floats high.</div>`;
+  };
+  draw();
+  el.style.left = Math.max(4, Math.min(ev.clientX - r.left, r.width - el.offsetWidth - 4)) + 'px'; el.style.top = (ev.clientY - r.top + 10) + 'px';
+  el.addEventListener('click', e2 => { e2.stopPropagation(); const b = e2.target.closest('button'); if (!b) return; const a = b.dataset.a; setPinFault(name, a === 'n' ? null : a === 'z' ? 'z' : +a); draw(); render(); });
+  const b0 = el.querySelector('button'); if (b0) b0.focus();
+}
+let faultPinsDone = false;
+function faultPins() {
+  faultPinsDone = true;
+  for (const name of Object.keys(FAULT_IN)) {               // inputs: a click toggles (or, for a clock phase, pulses); the fault menu is on a right-click
+    const g = pinEls[name].g; g.querySelector('title').textContent += ' Right-click for its fault menu.';
+    g.addEventListener('contextmenu', ev => { ev.preventDefault(); ev.stopPropagation(); faultMenu(name, ev); });
+  }
+  for (const name of FAULT_BUS.concat(Object.keys(FAULT_CTL), Object.keys(FAULT_OUT))) {
+    const g = pinEls[name].g, stub = g.querySelector('.stub'), x = +stub.getAttribute('x'), y = +stub.getAttribute('y') + 6, left = x < 128;
+    const hit = svg('rect', { x: left ? x - 70 : x - 4, y: y - 11, width: 104, height: 22, fill: 'transparent' }), ring = svg('rect', { class: 'ring', x: x - 3, y: y - 9, width: 32, height: 18, rx: 3 });
+    g.insertBefore(ring, g.firstChild); g.insertBefore(hit, g.firstChild);
+    g.classList.add('bus'); g.setAttribute('tabindex', '0'); g.setAttribute('role', 'button');
+    g.querySelector('title').textContent += ': click to disconnect it or hold it high or low';
+    g.addEventListener('click', ev => { ev.stopPropagation(); faultMenu(name, ev); });
+    g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); const r = g.getBoundingClientRect(); faultMenu(name, { clientX: r.left, clientY: r.top }); } });
+  }
+}
+function renderPinFaults() {
+  if (!faultPinsDone) faultPins();
+  for (const name of FAULT_BUS.concat(Object.keys(FAULT_CTL), Object.keys(FAULT_OUT), Object.keys(FAULT_IN))) { const g = pinEls[name].g, f = name in pinF; g.classList.toggle('forced', f); g.classList.toggle('fz', f && pinF[name] === 'z'); }
+  $('cpuFaults').textContent = Object.entries(pinF).map(([n, v]) => pinLabel(n) + ' ' + (v === 'z' ? 'disconnected' : v ? 'stuck high' : 'stuck low')).join(' · ');
+}
+
+// ---------- pins ----------
+const PIN_DEFAULT = { int: 0, hold: 0, ready: 1, reset: 0 };   // all four 8080 control inputs are active high, except READY (low = wait)
+const pins = Object.assign({}, PIN_DEFAULT), pinsU = Object.assign({}, PIN_DEFAULT);   // pins: what the CPU sees; pinsU: what you set
+function syncPins() {
+  for (const k in pins) { const n = k.toUpperCase(); pins[k] = n in pinF ? pinLv(n) : pinsU[k]; }
+  cpu.intLine = pins.int === 1;
+}
+let clk = 1;
+const PINS = [
+  [1,'A10','o'],[2,'GND','g'],[3,'D4','b'],[4,'D5','b'],[5,'D6','b'],[6,'D7','b'],[7,'D3','b'],[8,'D2','b'],[9,'D1','b'],[10,'D0','b'],
+  [11,'-5V','n'],[12,'RESET','i'],[13,'HOLD','i'],[14,'INT','i'],[15,'PHI2','i'],[16,'INTE','o'],[17,'DBIN','o'],[18,'WR','o'],[19,'SYNC','o'],[20,'+5V','p'],
+  [21,'HLDA','o'],[22,'PHI1','i'],[23,'READY','i'],[24,'WAIT','o'],[25,'A0','o'],[26,'A1','o'],[27,'A2','o'],[28,'+12V','p'],[29,'A3','o'],[30,'A4','o'],
+  [31,'A5','o'],[32,'A6','o'],[33,'A7','o'],[34,'A8','o'],[35,'A9','o'],[36,'A15','o'],[37,'A12','o'],[38,'A13','o'],[39,'A14','o'],[40,'A11','o']
+];
+const ACTIVE_LOW = new Set(['WR']);
+const PIN_LABEL = { PHI1: 'φ1', PHI2: 'φ2' };
+const PIN_TITLE = {
+  PHI1: 'Clock phase 1 (12 V, from the 8224 clock generator). Click to pulse one clock (one T-state).',
+  PHI2: 'Clock phase 2 (12 V, from the 8224 clock generator). Click to pulse one clock (one T-state).',
+  INT: 'Interrupt request, active high, level-sensitive: taken at the end of an instruction while INTE is high. Click to toggle.',
+  HOLD: 'Hold, active high. At the end of the current machine cycle the CPU floats its buses and raises HLDA. Click to toggle.',
+  READY: 'Ready. Sampled in T2: while low, the CPU inserts wait states and raises WAIT. Click to toggle.',
+  RESET: 'Reset, active high. Holds the CPU in reset: PC is cleared, interrupts disabled; it restarts at 0000h when released. Click to toggle.',
+  SYNC: 'Sync: high during T1 of every machine cycle, while the data bus carries the status byte.',
+  DBIN: 'Data bus in: high while the CPU expects data on the bus (reads, input, INTA).',
+  WR: 'Write, active low: memory or output data is on the bus.',
+  WAIT: 'Wait: high while the CPU is in a wait state or the halt state.',
+  INTE: 'Interrupt enable: shows the interrupt flip-flop (set by EI, cleared by DI, reset and every interrupt).',
+  HLDA: 'Hold acknowledge: high while the buses are released to another device.',
+  '-5V': 'VBB, −5 V substrate bias. It must be present before +12 V and +5 V and go away last.', '+12V': 'VDD, +12 V.', '+5V': 'VCC, +5 V.', GND: 'VSS, ground.'
+};
+const pinEls = {};
+const SVGNS = 'http://www.w3.org/2000/svg';
+function svg(tag, attrs, parent) { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function buildChip() {
+  const s = $('chip');
+  const top = 26, pitch = 24, bx = 128, bw = 124, bh = 20 * pitch + 12;
+  svg('rect', { class: 'body-rect', x: bx, y: top - 6, width: bw, height: bh, rx: 5 }, s);
+  svg('path', { d: `M ${bx + bw / 2 - 12} ${top - 6} a 12 12 0 0 0 24 0`, fill: 'var(--bg)' }, s);
+  const t1 = svg('text', { class: 'chiptitle', x: bx + bw / 2, y: top + 228, 'text-anchor': 'middle', 'font-size': 21 }, s); t1.textContent = '8080A';
+  const t2 = svg('text', { class: 'chipsub', x: bx + bw / 2, y: top + 248, 'text-anchor': 'middle' }, s); t2.textContent = 'Intel CPU';
+  for (const [n, name, kind] of PINS) {
+    const left = n <= 20;
+    const idx = left ? n - 1 : 40 - n;
+    const y = top + idx * pitch + 6;
+    const g = svg('g', { class: 'pin' + (kind === 'i' ? ' input' : ''), 'data-pin': name }, s);
+    const sx = left ? bx - 30 : bx + bw + 4;
+    if (kind === 'i') {
+      svg('rect', { x: left ? sx - 70 : sx - 4, y: y - 11, width: 104, height: 22, fill: 'transparent' }, g);
+      svg('rect', { class: 'ring', x: sx - 3, y: y - 9, width: 32, height: 18, rx: 3 }, g);
+    }
+    svg('rect', { class: 'stub', x: sx, y: y - 6, width: 26, height: 12, rx: 2 }, g);
+    const sv = svg('text', { class: 'sv', x: sx + 13, y: y + 0.5 }, g);
+    const num = svg('text', { class: 'num', x: left ? bx + 7 : bx + bw - 7, y, 'text-anchor': left ? 'start' : 'end' }, g); num.textContent = n;
+    const nm = svg('text', { class: 'nm', x: left ? sx - 8 : sx + 34, y, 'text-anchor': left ? 'end' : 'start' }, g);
+    const lab = PIN_LABEL[name] || name.replace('-', '−');
+    if (ACTIVE_LOW.has(name)) { const ov = svg('tspan', { class: 'ov' }, nm); ov.textContent = lab; }
+    else nm.textContent = lab;
+    const title = svg('title', {}, g); title.textContent = PIN_TITLE[name] || (name + (kind === 'b' ? ' (data bus, bidirectional)' : kind === 'o' ? ' (output)' : ''));
+    if (kind === 'i') {
+      g.setAttribute('tabindex', '0'); g.setAttribute('role', 'button');
+      g.addEventListener('click', () => pinClick(name));
+      g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pinClick(name); } });
+    }
+    pinEls[name] = { g, sv, prev: null };
+  }
+}
+function pinClick(name) {
+  if (name === 'PHI1' || name === 'PHI2') { pulseClock(); return; }
+  const k = name.toLowerCase();
+  if (name in pinF) { setStatus(`${name} has a fault: clear it (right-click) to set the pin yourself`, true); return; }
+  pinsU[k] = pinsU[k] ? 0 : 1; syncPins(); pinSync();
+  if (k === 'reset' && pins.reset === 0) setStatus('Reset released: the CPU starts at 0000h on the next clock');
+  else if (k === 'reset') { setStatus('RESET is high: the CPU resets on the next clock', true); }
+  else describeInputs();
+  render();
+}
+
+// ---------- T-state engine ----------
+let timeline = null, ti = 0, pre = null, lastTimeline = null, curT = null, waitT = null;
+let tTotal = 0, instrCount = 0, busReleased = false, inReset = false;
+let curInstr = null;
+const BASE = { sync: 0, dbin: 0, wr: 1, wait: 0, a: null, d: null, st: null };
+const CYCNAME = { M1: 'Instruction fetch', MR: 'Memory read', MW: 'Memory write', SR: 'Stack read', SW: 'Stack write', IR: 'Input read', IW: 'Output write', IA: 'Interrupt acknowledge', HA: 'Halt acknowledge', HS: 'Halt state', ID: 'Bus idle' };
+const CYCSHORT = { M1: 'FETCH', MR: 'MEM RD', MW: 'MEM WR', SR: 'STK RD', SW: 'STK WR', IR: 'IN', IW: 'OUT', IA: 'INTA', HA: 'HLTA', HS: 'HALT', ID: 'IDLE' };
+const READS = new Set(['M1', 'MR', 'SR', 'IR', 'IA']);
+// status byte bits, D7..D0; /WO is active low, so it is named when the bit is 0
+const STNAMES = ['INTA', null, 'STACK', 'HLTA', 'OUT', 'M1', 'INP', 'MEMR'];
+function statusText(st) {
+  if (st === null || st === undefined) return '';
+  const n = []; for (let b = 7; b >= 0; b--) if (b === 1 ? !(st & 2) : (st >> b) & 1) n.push(b === 1 ? 'WO' : STNAMES[b]);
+  return n.join(' ');
+}
+// one machine cycle -> T-states. T1: address out, SYNC high, status byte on the data bus. T2: READY sampled
+// (wait states go after it). T3: data in with DBIN high, or data out with /WR low. T4, T5: internal.
+function expand(cycles) {
+  const T = []; let lastA = null, mc = 0;
+  const S = (c, o) => Object.assign({}, BASE, { a: lastA, k: c.k, mc, st: c.st }, o);
+  for (const c of cycles) {
+    mc++;
+    if (c.k === 'ID') { for (let i = 0; i < c.t; i++) T.push(S(c, { t: 'T' + (i + 1), first: i === 0, st: null })); continue; }
+    const rd = READS.has(c.k);
+    T.push(S(c, { t: 'T1', a: c.a, sync: 1, d: c.st, stat: true, first: true }));
+    if (c.k === 'HA') { T.push(S(c, { t: 'T2', a: c.a })); T.push(S(c, { t: 'TWH', a: 'z', wait: 1 })); lastA = c.a; continue; }
+    T.push(S(c, { t: 'T2', a: c.a, dbin: rd ? 1 : 0, d: rd ? null : c.d, ws: true, rd }));
+    T.push(S(c, { t: 'T3', a: c.a, dbin: rd ? 1 : 0, wr: rd ? 1 : 0, d: c.d }));
+    for (let i = 4; i <= c.t; i++) T.push(S(c, { t: 'T' + i, a: c.a }));
+    lastA = c.a;
+  }
+  return T;
+}
+function cycleT(cycles) { let n = 0; for (const c of cycles) n += c.t; return n; }
+const RESET_T = Object.assign({}, BASE, { a: 'z', d: null, reset: true, t: '–' });
+const BUSREL_T = Object.assign({}, BASE, { a: 'z', d: null, rel: true, t: '–' });
+// halted: one T-state of the halt state per clock; the buses float and WAIT is high
+const HALT_T = Object.assign({}, BASE, { a: 'z', d: null, k: 'HS', t: 'TWH', wait: 1, st: STATUS.HA, mc: 1, first: true, halt: true });
+curT = Object.assign({}, BASE, { a: 0, t: '–' });
+
+function describe(cyc, pc, text) {
+  if (cpu.lastEvent === 'INT') { const v = cyc[0].d; return 'Interrupt response: ' + ((v & 0xC7) === 0xC7 ? 'RST ' + ((v >> 3) & 7) + ' → ' + h4(v & 0x38) + 'h' : disasm(() => v, 0).text) + ' from the data bus'; }
+  return text;
+}
+function beginInstruction() {
+  pre = cpu.snapshot();
+  const pc = cpu.pc;
+  const text = cpu.halted ? null : disasm(bus.read, pc).text;
+  memBefore = memWatches.size ? memVals() : null;
+  const cyc = cpu.step();
+  timeline = cyc.length ? expand(cyc) : [HALT_T]; ti = 0; lastTimeline = timeline;
+  lastWrites = new Set(cyc.filter(c => c.k === 'MW' || c.k === 'SW').map(c => c.a));
+  curInstr = { pc, text: cyc.length ? describe(cyc, pc, text) : 'Halt state: waiting for INT, HOLD or RESET', tlen: timeline.length, halt: !cyc.length };
+}
+// one clock: returns 'mid' | 'done' | 'wait' | 'hold' | 'reset' | 'noclock'
+function tick() { const r = tick0(); if (pinWatches.size || busWatches.size) pinCheck(); return r; }
+function tick0() {
+  if (clockFault()) return 'noclock';                                          // no clock: nothing moves
+  tTotal++;
+  if (pins.reset === 1) {
+    cpu.reset(); cpu.intLine = pins.int === 1;
+    timeline = null; pre = null; waitT = null; curT = RESET_T; busReleased = false; inReset = true;
+    lastTimeline = null; curInstr = null;
+    return 'reset';
+  }
+  if (inReset) { inReset = false; }
+  if (waitT) {
+    if (pins.ready === 0) { curT = Object.assign({}, waitT, { t: 'TW', waitIns: true, wait: 1, first: false, d: waitT.rd ? null : waitT.d }); return 'wait'; }
+    waitT = null;
+  }
+  const atBoundary = !timeline || ti >= timeline.length;
+  const atMC = atBoundary || timeline[ti].first;
+  if (atMC && pins.hold === 1) { busReleased = true; curT = BUSREL_T; return 'hold'; }
+  busReleased = false;
+  if (atBoundary) beginInstruction();
+  const T = timeline[ti];
+  curT = T; ti++;
+  if (T.ws) waitT = T;
+  if (ti >= timeline.length) { if (!curInstr.halt) instrCount++; doneBefore = watches.size && pre ? regVals(pre) : null; donePc = pre ? pre.pc : -1; doneMem = memBefore; memBefore = null; pre = null; return 'done'; }
+  return 'mid';
+}
+function midInstruction() { return timeline && ti < timeline.length; }
+
+// ---------- controls ----------
+let running = false, runRate = 'max', lastFrame = 0, acc = 0;
+function setStatus(text, warn, run) {
+  const el = $('status'); el.textContent = text;
+  el.className = 'status' + (warn ? ' warn' : run ? ' run' : '');
+}
+// what a halted CPU is waiting for, and which input pins can still wake it
+function haltMsg() {
+  const at = h4((cpu.pc - 1) & 0xFFFF) + 'h';
+  if (cpu.inte) return pins.int === 1 ? `Halted at ${at}; INT is high: press Step or Run to take the interrupt` : `Halted at ${at}: waiting for an interrupt (raise INT)`;
+  return `Halted at ${at} with interrupts disabled (DI): INT is ignored, so only RESET can restart the CPU`;
+}
+function describeInputs() {
+  if (clockFault()) return setStatus('No clock: a clock phase has a fault, so the CPU stands still', true);
+  if (pins.reset === 1) return setStatus('Held in reset (RESET high)', true);
+  if (busReleased) return setStatus('Bus released to another device (HOLD high, HLDA high)', true);
+  if (waitT && pins.ready === 0) return setStatus('Wait state: READY is low', true);
+  if (running) return setStatus('Running', false, true);
+  if (cpu.halted) return setStatus(haltMsg(), !cpu.inte);
+  setStatus('Ready');
+}
+function stalledMsg(r) {
+  if (r === 'noclock') setStatus('No clock: a clock phase has a fault, so the CPU stands still', true);
+  else if (r === 'reset') setStatus('Held in reset (RESET high)', true);
+  else if (r === 'hold') setStatus('Bus released to another device (HOLD high, HLDA high)', true);
+  else if (r === 'wait') setStatus('Wait state: READY is low', true);
+}
+let clkTimer = null;
+function pulseClock() {
+  if (running) stopRun();
+  clk = 0; renderPins();
+  const r = tick();
+  const wn = pinHit ? takePin() : r === 'done' ? stopCheck() : null;
+  if (wn != null) watchStop(wn);
+  else   if (r === 'done' && breakpoints.has(cpu.pc)) setStatus(bpText(), true);
+  else if (r === 'reset' || r === 'hold' || r === 'wait' || r === 'noclock') stalledMsg(r); else describeInputs();
+  render();
+  clearTimeout(clkTimer);
+  clkTimer = setTimeout(() => { clk = 1; renderPins(); }, 140);
+}
+function stepInstruction() {
+  if (running) stopRun();
+  let r, guard = 0;
+  do { r = tick(); guard++; } while (r === 'mid' && !pinHit && guard < 400);
+  const wn = pinHit ? takePin() : r === 'done' ? stopCheck() : null;
+  if (wn != null) watchStop(wn);
+  else   if (r === 'done') { breakpoints.has(cpu.pc) ? setStatus(bpText(), true) : describeInputs(); }
+  else stalledMsg(r);
+  render();
+}
+function startRun() {
+  running = true; $('btnRun').innerHTML = 'Pause<kbd>R</kbd>'; skipBp = true;
+  lastFrame = performance.now(); acc = 0;
+  setStatus('Running', false, true);
+  requestAnimationFrame(frame);
+}
+function stopRun(msg, warn) {
+  running = false; $('btnRun').innerHTML = 'Run<kbd>R</kbd>';
+  if (msg) setStatus(msg, warn); else describeInputs();
+  render();
+}
+let skipBp = false;
+function checkBoundary() {
+  if (!skipBp && breakpoints.has(cpu.pc)) { stopRun(bpText(), true); return true; }
+  skipBp = false;
+  return false;
+}
+function frame(now) {
+  if (!running) return;
+  const dt = Math.min(100, now - lastFrame); lastFrame = now;
+  if (runRate !== 'max') {
+    acc += dt * (+runRate) / 1000;
+    let n = Math.floor(acc); acc -= n;
+    let stall = null;
+    while (n-- > 0) {
+      const r = tick();
+      if (pinHit) { watchStop(takePin()); return; }
+        if (r === 'done') { const wn = stopCheck(); if (wn != null) { watchStop(wn); return; } if (checkBoundary()) return; }
+      if (r !== 'mid' && r !== 'done') stall = r;
+    }
+    if (stall) stalledMsg(stall); else setStatus('Running at ' + $('speed').selectedOptions[0].textContent.replace('Clock ', ''), false, true);
+    clk = clk ? 0 : 1;
+    render();
+    requestAnimationFrame(frame);
+    return;
+  }
+  // full speed
+  const t0 = performance.now();
+  let last = null, stall = null;
+  while (performance.now() - t0 < 12) {
+    for (let k = 0; k < 400; k++) {
+      if (pinWatches.size || busWatches.size || pins.ready === 0 || pins.hold === 1 || pins.reset === 1 || midInstruction() || waitT) {
+        const r = tick();
+        if (pinHit) { watchStop(takePin()); return; }
+        if (r === 'done') { const wn = stopCheck(); if (wn != null) { watchStop(wn); return; } if (checkBoundary()) return; }
+        if (r === 'wait' || r === 'hold' || r === 'reset' || r === 'noclock') { stall = r; break; }
+        continue;
+      }
+      const pc = cpu.pc;
+      const wb = watches.size ? regVals(cpu) : null, mb = memWatches.size ? memVals() : null;
+      busReleased = false;
+      const cyc = cpu.step();
+      if (!cyc.length) { tTotal++; if (!cpu.inte) { finishFast(last, pc); stopRun(haltMsg()); return; } continue; }   // halt state: one T-state per clock
+      tTotal += cycleT(cyc); instrCount++; last = cyc;
+      if (checkBoundary()) { finishFast(last, pc); return; }
+      if (wb) { const wn = watchHit(wb); if (wn != null) { finishFast(last, pc); watchStop(wn); return; } }
+      if (mb) { const mh = memHit(mb); if (mh) { finishFast(last, pc); watchStop(mh); return; } }
+      if (afterBps.size && afterBps.has(pc) && cpu.pc !== pc) { finishFast(last, pc); watchStop(pc); return; }
+      last.pc = pc;
+    }
+    if (stall) break;
+  }
+  if (last) finishFast(last, last.pc);
+  if (stall) stalledMsg(stall); else setStatus('Running at full speed', false, true);
+  render();
+  requestAnimationFrame(frame);
+}
+function finishFast(cyc, pc) {
+  if (!cyc) return;
+  timeline = null; pre = null;
+  lastTimeline = expand(cyc);
+  curT = lastTimeline[lastTimeline.length - 1];
+  lastWrites = new Set(cyc.filter(c => c.k === 'MW' || c.k === 'SW').map(c => c.a));
+  curInstr = { pc, text: cyc[0] && cyc[0].k === 'IA' ? 'Interrupt response' : disasmSafe(pc), tlen: lastTimeline.length };
+}
+function disasmSafe(pc) { try { return disasm(bus.read, pc).text; } catch (e) { return '?'; } }
+function resetCPU() {
+  if (running) stopRun();
+  cpu.reset(); cpu.intLine = pins.int === 1;
+  timeline = null; pre = null; waitT = null; lastTimeline = null; curInstr = null; lastWrites = new Set();
+  curT = Object.assign({}, BASE, { a: 0, t: '–' });
+  tTotal = 0; instrCount = 0; pinSync();
+  disStart = 0;
+  setStatus('CPU reset: PC = 0000h');
+  render();
+}
+
+// ---------- rendering ----------
+let prevRegs = {};
+const breakpoints = new Set(), afterBps = new Set();
+let disStart = 0, memFrom = 0;
+function regsView() { return midInstruction() && pre ? pre : cpu; }
+function pinValue(name) {
+  const T = curT;
+  if (name in pinF) return pinF[name];
+  if (name === '+5V' || name === '+12V') return 'p';
+  if (name === '-5V') return 'n';
+  if (name === 'GND') return 'g';
+  if (name === 'PHI1') return clk;
+  if (name === 'PHI2') return clk ? 0 : 1;
+  if (/^A\d+$/.test(name)) { if (T.a === null || T.a === 'z') return 'z'; return (T.a >> +name.slice(1)) & 1; }
+  if (/^D\d$/.test(name)) { if (T.d === null || T.d === undefined) return 'z'; return (T.d >> +name.slice(1)) & 1; }
+  switch (name) {
+    case 'SYNC': return T.sync; case 'DBIN': return T.dbin; case 'WR': return T.wr;
+    case 'WAIT': return T.wait ? 1 : 0;
+    case 'INTE': return inReset ? 0 : regsView().inte;
+    case 'HLDA': return busReleased ? 1 : 0;
+    default: return pins[name.toLowerCase()];
+  }
+}
+function renderPins() {
+  renderPinFaults();
+  for (const [, name] of PINS) {
+    const v = pinValue(name), el = pinEls[name];
+    const pw = v === 'p' || v === 'n' || v === 'g';
+    const cls = v === 'z' ? 'vz' : v === 'p' || v === 'n' ? 'vp' : v === 'g' ? 'vg' : v ? 'v1' : 'v0';
+    const changed = el.prev !== null && el.prev !== v && !pw;
+    el.g.classList.remove('v1', 'v0', 'vz', 'vp', 'vg', 'changed');
+    el.g.classList.add(cls);
+    if (changed && !running) el.g.classList.add('changed');
+    el.sv.textContent = v === 'z' ? 'Z' : v === 'p' ? '+' : v === 'n' ? '−' : v === 'g' ? '⏚' : v;
+    el.prev = v;
+  }
+  const T = curT;
+  let cy;
+  if (T.reset) cy = 'Reset';
+  else if (T.rel) cy = 'Bus released (HLDA high)';
+  else if (!T.k) cy = '–';
+  else cy = CYCNAME[T.k] + ' · ' + T.t + (T.waitIns ? ' (wait state)' : '');
+  $('brCycle').textContent = cy;
+  $('brAddr').textContent = (T.a === null || T.a === 'z') ? 'floating' : h4(T.a) + 'h' + (T.k === 'IR' || T.k === 'IW' ? '  (port ' + h2(T.a & 0xFF) + 'h on both halves)' : '');
+  let dtxt = 'floating';
+  if (T.d !== null && T.d !== undefined) {
+    const src = T.stat ? 'status byte (SYNC high)' : T.k === 'MW' || T.k === 'SW' || T.k === 'IW' ? 'driven by CPU' : T.k === 'IR' ? 'from I/O device' : T.k === 'IA' ? 'from interrupting device' : 'from memory';
+    dtxt = h2(T.d) + 'h  ' + T.d.toString(2).padStart(8, '0') + 'b  ' + src;
+  }
+  $('brData').textContent = dtxt;
+  $('brStatus').textContent = T.st === null || T.st === undefined ? (T.k === 'ID' ? 'no bus cycle (bus idle)' : '–') : h2(T.st) + 'h  ' + statusText(T.st);
+}
+const REGDEF = [
+  ['PSW', s => (s.a << 8) | ((s.f & 0xD5) | 2), 4], ['BC', s => (s.b << 8) | s.c, 4], ['DE', s => (s.d << 8) | s.e, 4], ['HL', s => (s.h << 8) | s.l, 4],
+  ['SP', s => s.sp, 4], ['PC', s => s.pc, 4]
+];
+const REGSET = {
+  'PSW': v => { cpu.psw = v; }, 'BC': v => { cpu.bc = v; }, 'DE': v => { cpu.de = v; }, 'HL': v => { cpu.hl = v; },
+  'SP': v => { cpu.sp = v; }, 'PC': v => { cpu.pc = v; disStart = v; cpu.halted = false; }
+};
+const regInputs = {};
+function buildRegs() {
+  const box = $('regs');
+  REGDEF.forEach(([name, , w], idx) => {
+    if (idx === 4) { const s = document.createElement('div'); s.className = 'regs-sep'; box.appendChild(s); }
+    const d = document.createElement('div'); d.className = 'reg';
+    const id = 'reg_' + idx;
+    d.innerHTML = `<div class="rl"><label for="${id}">${name}</label><button class="stopbtn" type="button">stop</button></div><input id="${id}" type="text" maxlength="${w}" spellcheck="false" autocomplete="off">`;
+    box.appendChild(d);
+    const inp = d.querySelector('input');
+    inp.addEventListener('change', () => {
+      const v = parseInt(inp.value, 16);
+      if (isNaN(v)) { render(); return; }
+      if (midInstruction()) { timeline = null; pre = null; }
+      REGSET[name](v & (w === 4 ? 0xFFFF : 0xFF));
+      render();
+    });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
+    regInputs[name] = { inp, w, btn: d.querySelector('.stopbtn'), box: d };
+    regInputs[name].btn.addEventListener('click', e => { e.stopPropagation(); stopPop && stopPop.parentNode === d ? closeStop() : openStop(regInputs[name].btn, name, w); });
+  });
+  const fl = $('flags');
+  ['S', 'Z', '0', 'AC', '0', 'P', '1', 'CY'].forEach((n, i) => {
+    const b = document.createElement('button'); b.className = 'flag'; b.textContent = n; b.dataset.bit = 7 - i; b.id = 'flag_' + (7 - i);
+    const fixed = i === 2 || i === 4 || i === 6;
+    b.title = fixed ? 'Bit ' + (7 - i) + ' always reads ' + n : ['Sign', 'Zero', '', 'Auxiliary carry (carry out of bit 3)', '', 'Parity (set when even)', '', 'Carry'][i] + ' — click to toggle';
+    if (fixed) b.style.cursor = 'default';
+    b.addEventListener('click', () => { if (fixed) return; if (midInstruction()) { timeline = null; pre = null; } cpu.f = (cpu.f ^ (1 << (7 - i)) & 0xD5) | 2; render(); });
+    fl.appendChild(b);
+  });
+}
+function renderRegs() {
+  const s = regsView();
+  for (const [name, get, w] of REGDEF) {
+    const { inp } = regInputs[name];
+    const v = get(s);
+    if (document.activeElement !== inp) inp.value = w === 4 ? h4(v) : h2(v);
+    inp.classList.toggle('chg', prevRegs[name] !== undefined && prevRegs[name] !== v && !running);
+  }
+  for (let b = 0; b < 8; b++) $('flag_' + b).classList.toggle('on', !!(((s.f & 0xD5) | 2) & (1 << b)));
+  $('inte').textContent = s.inte;
+  $('cpuState').textContent = inReset ? 'reset' : busReleased ? 'hold (bus released)' : (waitT && pins.ready === 0) ? 'wait' : s.halted ? 'halted' : 'running';
+  $('regNote').textContent = midInstruction() ? 'values before the current instruction' : '';
+}
+function snapshotPrevRegs() { const s = regsView(); prevRegs = {}; hitReg = null; dbgHit = null; for (const [name, get] of REGDEF) prevRegs[name] = get(s); }
+function renderTiming() {
+  const tl = timeline || lastTimeline;
+  const tab = $('timing');
+  if (!tl || !tl.length) {
+    tab.innerHTML = '';
+    $('tnow').innerHTML = inReset ? 'Held in reset.' : 'No instruction has run yet. Press <b>Clock</b> or <b>Step instruction</b>.';
+    return;
+  }
+  const curIdx = timeline ? ti - 1 : tl.length - 1;
+  const groups = [];
+  tl.forEach((T, i) => { if (!groups.length || groups[groups.length - 1].mc !== T.mc) groups.push({ mc: T.mc, k: T.k, n: 0, start: i }); groups[groups.length - 1].n++; });
+  let html = '<tr class="cyc"><th class="rl"></th>' + groups.map(g => `<th colspan="${g.n}" title="${CYCNAME[g.k]}">${CYCSHORT[g.k]}</th>`).join('') + '</tr>';
+  html += '<tr class="tlab"><th class="rl"></th>' + tl.map((T, i) => `<th class="${i === curIdx ? 'cur' : ''}">${T.t}</th>`).join('') + '</tr>';
+  const rows = [['SYNC', 'sync'], ['DBIN', 'dbin'], ['WR', 'wr'], ['WAIT', 'wait']];
+  for (const [lab, key] of rows) {
+    html += `<tr><th class="rl"><span${ACTIVE_LOW.has(lab) ? ' style="text-decoration:overline"' : ''}>${lab}</span></th>`;
+    tl.forEach((T, i) => {
+      const v = T[key] ? 1 : 0, pv = i ? (tl[i - 1][key] ? 1 : 0) : v;
+      const c = v === 'z' ? 'zz' : v ? 'hi' : 'lo';
+      html += `<td class="w ${c}${i && pv !== v ? ' edge' : ''}${i === curIdx ? ' cur' : ''}"></td>`;
+    });
+    html += '</tr>';
+  }
+  html += '<tr><th class="rl">A</th>' + tl.map((T, i) => `<td class="hx${T.a === null ? ' zz' : ''}${i === curIdx ? ' cur' : ''}">${T.a === null ? '··' : h4(T.a)}</td>`).join('') + '</tr>';
+  html += '<tr><th class="rl">D</th>' + tl.map((T, i) => `<td class="hx${T.d === null || T.d === undefined ? ' zz' : ''}${i === curIdx ? ' cur' : ''}">${T.d === null || T.d === undefined ? '··' : h2(T.d)}</td>`).join('') + '</tr>';
+  tab.innerHTML = html;
+  const total = tl.length;
+  const where = timeline ? `T-state ${ti} of ${total}` : `${total} T-states`;
+  $('tnow').innerHTML = curInstr ? `<b>${h4(curInstr.pc)}h  ${esc(curInstr.text)}</b> · ${where}` : where;
+}
+function esc(s) { return String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+function renderMem(focus) {
+  const s = regsView();
+  const view = $('memView');
+  view.firstElementChild.style.height = 4096 * MEM_ROW + 'px';
+  if (memPending !== null) { view.scrollTop = (memPending >> 4) * MEM_ROW; memPending = null; }
+  else if (focus && $('memFollow').checked) ensureVisible(view, s.pc >> 4, MEM_ROW);
+  const pcSet = new Set();
+  const d = disasm(bus.read, s.pc); for (let i = 0; i < d.len; i++) pcSet.add((s.pc + i) & 0xFFFF);
+  const first = Math.max(0, Math.floor(view.scrollTop / MEM_ROW) - 1);
+  const last = Math.min(4096, first + Math.ceil(view.clientHeight / MEM_ROW) + 3);
+  let html = '';
+  for (let r = first; r < last; r++) {
+    const base = r * 16;
+    html += `<tr><td class="ma">${h4(base)}</td>`;
+    let asc = '';
+    for (let c = 0; c < 16; c++) {
+      const a = (base + c) & 0xFFFF;
+      const mapped = a < memSize || mirror;
+      const v = bus.read(a);
+      const cls = ['b', c === 8 ? 'gap' : '', !mapped ? 'un' : '', pcSet.has(a) ? 'pc' : '', lastWrites.has(a) ? 'wr' : '', memWatches.has(a) ? 'mw' : '', a === s.sp ? 'sp' : ''].join(' ');
+      html += `<td class="${cls}" data-a="${a}">${mapped ? h2(v) : '··'}</td>`;
+      asc += mapped ? (v >= 32 && v < 127 ? String.fromCharCode(v) : '.') : ' ';
+    }
+    html += `<td class="asc">${esc(asc)}</td></tr>`;
+  }
+  const tab = $('mem'); tab.style.top = first * MEM_ROW + 'px'; tab.innerHTML = html;
+  if (document.activeElement !== $('memFrom')) $('memFrom').value = h4(Math.floor(view.scrollTop / MEM_ROW) * 16);
+  $('memInfo').textContent = (memSize / 1024) + ' KB installed';
+}
+function renderIO() {
+  const lat = $('latches');
+  if (!portOut.size) lat.innerHTML = '<div class="empty">No OUT instructions yet.</div>';
+  else lat.innerHTML = [...portOut.entries()].sort((a, b) => a[0] - b[0]).map(([p, v]) => {
+    let leds = ''; for (let b = 7; b >= 0; b--) leds += `<span class="led${(v >> b) & 1 ? ' on' : ''}" title="bit ${b}"></span>`;
+    return `<div class="latch"><span>Port ${h2(p)}h</span><span class="leds">${leds}</span><span>${h2(v)}h  ${v.toString(2).padStart(8, '0')}b</span></div>`;
+  }).join('');
+  $('iolog').innerHTML = ioLog.slice(-14).reverse().map(e => `<div>${e.dir === 'OUT' ? 'OUT' : 'IN '} port <b>${h2(e.p & 0xFF)}h</b> ${e.dir === 'OUT' ? '←' : '→'} <b>${h2(e.v)}h</b>  <span>(T ${e.t})</span></div>`).join('') || '';
+  const pl = [...portIn.entries()].sort((a, b) => a[0] - b[0]).map(([p, v]) => `${h2(p)}h→${h2(v)}h`).join('  ');
+  $('portList').textContent = pl ? 'Input ports: ' + pl + '  (click Set with an empty value to remove)' : '';
+}
+function render() {
+  const pcNow = regsView().pc, focus = pcNow !== lastFocusPc || tTotal !== lastFocusT;
+  lastFocusPc = pcNow; lastFocusT = tTotal;
+  renderPins(); renderRegs(); renderStops(); renderDebug(); bmpDraw(); renderTiming(); renderDis(focus); renderMem(focus); renderIO();
+  $('cntPC').textContent = h4(pcNow) + 'h';
+  $('cntT').textContent = tTotal.toLocaleString('en-AU');
+  $('cntI').textContent = instrCount.toLocaleString('en-AU');
+}
+
+
+// ---------- scrolling memory and disassembly views ----------
+const MEM_ROW = 20, DIS_ROW = 22;
+const peekB = a => bus.read(a & 0xFFFF);
+const MAPPED = a => a < memSize || mirror;
+let disLines = [], disDirty = true, disBuiltAt = 0, lastFocusPc = -1, lastFocusT = -1, memPending = null;
+// linear disassembly of all mapped memory, re-aligned so the PC always starts a line
+function buildDis(pc) {
+  const L = [];
+  let a = 0;
+  while (a < 0x10000) {
+    if (!MAPPED(a)) { const s = a; while (a < 0x10000 && !MAPPED(a)) a++; L.push({ a: s, gap: a - s }); continue; }
+    let len = disasm(peekB, a).len;
+    if (pc > a && pc < a + len) { L.push({ a, len: pc - a, data: true }); a = pc; continue; }
+    if (a + len > 0x10000) len = 0x10000 - a;
+    L.push({ a, len }); a += len;
+  }
+  disLines = L; disDirty = false; disBuiltAt = performance.now();
+}
+function lineIndex(addr) { let lo = 0, hi = disLines.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (disLines[mid].a <= addr) lo = mid; else hi = mid - 1; } return lo; }
+function ensureVisible(view, idx, rowH) {
+  const top = idx * rowH;
+  if (top < view.scrollTop || top + rowH > view.scrollTop + view.clientHeight) view.scrollTop = Math.max(0, top - Math.round(view.clientHeight / 3));
+}
+function memScrollTo(addr) { memPending = addr & 0xFFFF; }
+function renderDis(focus) {
+  const pc = regsView().pc;
+  const stale = disDirty && (!running || performance.now() - disBuiltAt > 300);
+  if (!disLines.length || stale || (MAPPED(pc) && disLines[lineIndex(pc)].a !== pc)) buildDis(pc);
+  const view = $('disView');
+  view.firstElementChild.style.height = disLines.length * DIS_ROW + 'px';
+  if (focus) ensureVisible(view, lineIndex(pc), DIS_ROW);
+  const first = Math.max(0, Math.floor(view.scrollTop / DIS_ROW) - 2);
+  const last = Math.min(disLines.length, first + Math.ceil(view.clientHeight / DIS_ROW) + 5);
+  const exec = midInstruction() && pre ? pre.pc : -1;
+  let html = '';
+  for (let i = first; i < last; i++) {
+    const ln = disLines[i], a = ln.a;
+    if (ln.gap) {
+      const here = pc >= a && pc < a + ln.gap;
+      html += `<div class="dis-row gaprow${here ? ' pc' : ''}"><span class="bp"></span><span class="ad">${h4(a)}</span><span class="by"></span><span class="mn unm">no memory up to ${h4(a + ln.gap - 1)}h${here ? ' (PC is here)' : ''}</span></div>`;
+      continue;
+    }
+    const bytes = []; for (let k = 0; k < ln.len; k++) bytes.push(h2(peekB(a + k)));
+    const d = ln.data ? null : disasm(peekB, a);
+    const text = ln.data ? 'DB ' + bytes.map(b => ihex(b)).join(',') : d.text + (d.alias ? '   (undocumented duplicate)' : '');
+    const bad = d && d.alias;
+    const cls = ['dis-row', breakpoints.has(a) ? 'isbp' : afterBps.has(a) ? 'isbpa' : '', a === exec ? 'exec' : (a === pc && exec < 0 ? 'pc' : '')].join(' ');
+    html += `<div class="${cls}" data-a="${a}" tabindex="-1" role="button" aria-label="${h4(a)}h: ${breakpoints.has(a) ? 'breaks before this instruction' : afterBps.has(a) ? 'breaks when the PC leaves this address' : 'no breakpoint'}. Click to change." title="${breakpoints.has(a) ? 'Break at: stops before this instruction runs. Click for break after.' : afterBps.has(a) ? 'Break after: stops when the PC leaves this address. An instruction that repeats in place (LDIR or a jump to itself) runs to completion first. Click to clear.' : 'Click to break at this instruction'}"><span class="bp"></span><span class="ad">${h4(a)}</span><span class="by">${bytes.join(' ')}</span><span class="mn${ln.data || bad ? ' unm' : ''}">${esc(text)}</span></div>`;
+  }
+  const rows = $('dis'); rows.style.top = first * DIS_ROW + 'px'; rows.innerHTML = html;
+}
+
+// ---------- loader ----------
+function parseHex(text, start) {
+  const chunks = []; let addr = start, errors = [];
+  const lines = text.split(/\r?\n/);
+  if (lines.some(l => l.trim().startsWith(':'))) {
+    let base = 0;
+    lines.forEach((l, ln) => {
+      l = l.trim(); if (!l) return;
+      if (!l.startsWith(':')) { errors.push(`line ${ln + 1}: not an Intel HEX record`); return; }
+      const b = l.slice(1).match(/../g).map(x => parseInt(x, 16));
+      if (b.some(isNaN)) { errors.push(`line ${ln + 1}: bad hex`); return; }
+      const n = b[0], off = (b[1] << 8) | b[2], type = b[3];
+      if (b.reduce((s, v) => s + v, 0) & 0xFF) errors.push(`line ${ln + 1}: checksum mismatch`);
+      if (type === 0) chunks.push({ addr: (base + off) & 0xFFFF, bytes: b.slice(4, 4 + n) });
+      else if (type === 2) base = ((b[4] << 8) | b[5]) << 4;
+    });
+    return { chunks, errors };
+  }
+  let cur = { addr, bytes: [] }; chunks.push(cur);
+  lines.forEach((l, ln) => {
+    l = l.replace(/;.*$/, '').replace(/\/\/.*$/, '');
+    for (let tok of l.split(/[\s,]+/)) {
+      if (!tok) continue;
+      if (/^[0-9a-f]{1,4}:$/i.test(tok)) { addr = parseInt(tok, 16); cur = { addr, bytes: [] }; chunks.push(cur); continue; }
+      tok = tok.replace(/^0x/i, '').replace(/^\$/, '').replace(/h$/i, '');
+      if (!/^[0-9a-f]+$/i.test(tok)) { errors.push(`line ${ln + 1}: "${tok}" is not hex`); continue; }
+      if (tok.length % 2) tok = '0' + tok;
+      for (let i = 0; i < tok.length; i += 2) cur.bytes.push(parseInt(tok.slice(i, i + 2), 16));
+    }
+  });
+  return { chunks: chunks.filter(c => c.bytes.length), errors };
+}
+let mode = 'asm';
+function setMode(m) {
+  mode = m;
+  const asm = m === 'asm';
+  $('modeAsm').setAttribute('aria-selected', asm); $('modeHex').setAttribute('aria-selected', !asm);
+  $('asmIn').hidden = !asm; $('hexIn').hidden = asm;
+  $('hintAsm').hidden = !asm; $('hintHex').hidden = asm;
+  $('btnToHex').hidden = !asm;
+  $('btnLoad').textContent = asm ? 'Assemble and load' : 'Load into memory';
+  $('loadMsg').textContent = ''; $('loadMsg').className = 'msg';
+  try { localStorage.setItem('8080bench.mode', m); } catch (e) {}
+}
+function selectLine(ta, line) {
+  const lines = ta.value.split('\n');
+  let s = 0; for (let i = 0; i < line - 1 && i < lines.length; i++) s += lines[i].length + 1;
+  ta.focus(); ta.setSelectionRange(s, s + (lines[line - 1] || '').length);
+  const lh = parseFloat(getComputedStyle(ta).lineHeight) || 18; ta.scrollTop = Math.max(0, (line - 4) * lh);
+}
+function readLoadAddr() {
+  const v = parseInt($('loadAddr').value, 16);
+  if (isNaN(v) || v < 0 || v > 0xFFFF || !/^\s*[0-9a-f]{1,4}\s*$/i.test($('loadAddr').value)) {
+    const msg = $('loadMsg'); msg.className = 'msg err'; msg.textContent = 'Load at must be a hex address from 0000 to FFFF, e.g. C000.';
+    $('loadAddr').focus(); return null;
+  }
+  $('loadAddr').value = h4(v);
+  try { localStorage.setItem('8080bench.loadAddr', h4(v)); } catch (e) {}
+  return v;
+}
+function assembleSource() {
+  const base = readLoadAddr(); if (base === null) return null;
+  const r = assemble($('asmIn').value, base);
+  r.base = base;
+  try { localStorage.setItem('8080bench.asm', $('asmIn').value); } catch (e) {}
+  if (r.errors.length) {
+    const msg = $('loadMsg'); msg.className = 'msg err';
+    msg.textContent = 'Not assembled. ' + r.errors.slice(0, 4).map(e => `Line ${e.line}: ${e.msg}`).join('. ') + (r.errors.length > 4 ? ` (+${r.errors.length - 4} more)` : '') + '.';
+    selectLine($('asmIn'), r.errors[0].line);
+    return null;
+  }
+  if (!r.chunks.length) { const msg = $('loadMsg'); msg.className = 'msg err'; msg.textContent = 'Nothing to load: the source has no instructions or data.'; return null; }
+  return r;
+}
+function loadChunks(chunks, note, tail) {
+  const msg = $('loadMsg');
+  if ($('clearFirst').checked) mem.fill(0);
+  let total = 0, outside = 0; const ranges = [];
+  for (const c of chunks) {
+    c.bytes.forEach((v, i) => { const a = (c.addr + i) & 0xFFFF; if (a >= memSize) outside++; mem[a] = v; });
+    total += c.bytes.length; ranges.push(h4(c.addr) + '–' + h4((c.addr + c.bytes.length - 1) & 0xFFFF));
+  }
+  if ($('resetAfter').checked) { resetCPU(); cpu.pc = chunks[0].addr; disStart = cpu.pc; memScrollTo(chunks[0].addr); disDirty = true; setStatus('Program loaded, CPU reset, PC = ' + h4(cpu.pc) + 'h'); }
+  portOut.clear(); ioLog.length = 0;
+  msg.className = outside ? 'msg err' : 'msg ok';
+  msg.textContent = (note || '') + `Loaded ${total} byte${total === 1 ? '' : 's'} at ${ranges.join(', ')}.` + (outside ? ` ${outside} byte(s) fall above installed memory and won't be visible to the CPU; raise Installed memory in the System panel.` : '') + (tail || '');
+  render();
+}
+let importedName = null;
+function loadProgram(fromUser) {
+  if (mode === 'asm') {
+    const r = assembleSource(); if (!r) return;
+    loadChunks(r.chunks, 'Assembled without errors. ', r.chunks[0].addr !== r.base ? ` (The source's ORG overrides Load at ${h4(r.base)}h.)` : '');
+    return;
+  }
+  const start = readLoadAddr(); if (start === null) return;
+  const msg = $('loadMsg');
+  const { chunks, errors } = parseHex($('hexIn').value, start & 0xFFFF);
+  if (errors.length) { msg.className = 'msg err'; msg.textContent = 'Not loaded. ' + errors.slice(0, 3).join('; ') + (errors.length > 3 ? ` (+${errors.length - 3} more)` : ''); return; }
+  if (!chunks.length) { msg.className = 'msg err'; msg.textContent = 'No bytes found to load.'; return; }
+  try { localStorage.setItem('8080bench.hex', $('hexIn').value); } catch (e) {}
+  const intel = $('hexIn').value.split(/\r?\n/).some(l => l.trim().startsWith(':'));
+  const dis = fromUser ? showDisassembly(chunks, importedName) : '';
+  loadChunks(chunks, '', (intel && chunks[0].addr !== start ? ' (Intel HEX records carry their own addresses, so Load at is not used.)' : '') + dis);
+}
+function toHex() {
+  const r = assembleSource(); if (!r) return;
+  const out = []; let next = null;
+  for (const item of r.listing) {
+    if (item.addr === null || !item.bytes.length) continue;
+    if (next !== null && item.addr !== next) out.push(h4(item.addr) + ':');
+    for (let i = 0; i < item.bytes.length; i += 16) {
+      const part = item.bytes.slice(i, i + 16).map(h2).join(' ');
+      const src = i === 0 ? item.text.replace(/\s*;.*$/, '').replace(/\s+/g, ' ') : '…';
+      out.push(part.padEnd(12) + ' ; ' + h4((item.addr + i) & 0xFFFF) + '  ' + src);
+    }
+    next = (item.addr + item.bytes.length) & 0xFFFF;
+  }
+  $('hexIn').value = out.join('\n') + '\n';
+  hexFromAsm = $('hexIn').value; importedName = null;
+  $('loadAddr').value = h4(r.chunks[0].addr);
+  setMode('hex');
+  const msg = $('loadMsg'); msg.className = 'msg ok';
+  msg.textContent = 'Assembled bytes copied here. Press Load into memory to use them.';
+}
+
+const DIS = {
+  app: '8080 Bench',
+  num: t => t,                                              // the disassembler already writes 0FFH, not FFH
+  org: a => `  ORG ${h4(a)}H`,
+  db: 'DB  ', byte: v => ihex(h2(v)),
+  jump: /^(JMP|JNZ|JZ|JNC|JC|JPO|JPE|JP|JM|CALL|CNZ|CZ|CNC|CC|CPO|CPE|CP|CM) 0?(?<t>[0-9A-F]{4})H$/, target: /0?[0-9A-F]{4}H$/
+};
+const LS_ASM = '8080bench.asm';
+
+// ---------- disassemble loaded code into the Assembly tab ----------
+let prevAsm = null, hexFromAsm = null;
+function disassembleChunks(chunks, name) {
+  const bytesAt = new Map();
+  for (const c of chunks) c.bytes.forEach((v, i) => bytesAt.set((c.addr + i) & 0xFFFF, v));
+  const addrs = [...bytesAt.keys()].sort((a, b) => a - b);
+  const ranges = [];
+  for (const a of addrs) { const r = ranges[ranges.length - 1]; if (r && r.end === a) r.end++; else ranges.push({ start: a, end: a + 1 }); }
+  const rd = a => bytesAt.get(a & 0xFFFF) ?? 0;
+  const items = [];
+  for (const r of ranges) {
+    let a = r.start;
+    while (a < r.end) {
+      const d = disasm(rd, a);
+      let text = null, len = 1;
+      if (a + d.len <= r.end && !d.alias) {
+        const want = []; for (let i = 0; i < d.len; i++) want.push(rd(a + i));
+        const t = DIS.num(d.text);
+        const chk = assemble(DIS.org(a) + '\n  ' + t);
+        if (!chk.errors.length && chk.chunks[0] && chk.chunks[0].bytes.join() === want.join()) { text = t; len = d.len; }
+      }
+      const bytes = []; for (let i = 0; i < len; i++) bytes.push(rd(a + i));
+      items.push({ addr: a, bytes, text, range: r });
+      a += len;
+    }
+  }
+  const starts = new Set(items.filter(i => i.text).map(i => i.addr));
+  const build = useLabels => {
+    const labels = new Set();
+    if (useLabels) for (const it of items) { const m = it.text && it.text.match(DIS.jump); if (m && starts.has(parseInt(m.groups.t, 16))) labels.add(parseInt(m.groups.t, 16)); }
+    const out = [`; Disassembly of ${name || 'the loaded code'}, generated by ${DIS.app}.`, '; Addresses and bytes are in the comments; labels mark jump and call targets.', ''];
+    const line = (code, addr, bytes) => ('        ' + code).padEnd(36) + '; ' + h4(addr) + '  ' + bytes.map(h2).join(' ');
+    let cur = null, db = [];
+    const flush = () => { while (db.length) { const part = db.splice(0, 8); out.push(line(DIS.db + ' ' + part.map(p => DIS.byte(p.v)).join(','), part[0].a, part.map(p => p.v))); } };
+    for (const it of items) {
+      if (it.range !== cur) { flush(); if (cur) out.push(''); out.push('        ' + DIS.org(it.addr).trim()); cur = it.range; }
+      if (!it.text) { if (labels.has(it.addr)) { flush(); out.push('L' + h4(it.addr) + ':'); } db.push({ a: it.addr, v: it.bytes[0] }); continue; }
+      flush();
+      if (labels.has(it.addr)) out.push('L' + h4(it.addr) + ':');
+      let code = it.text;
+      const m = code.match(DIS.jump);
+      if (m && labels.has(parseInt(m.groups.t, 16))) code = code.replace(DIS.target, 'L' + m.groups.t);
+      out.push(line(code, it.addr, it.bytes));
+    }
+    flush();
+    return out.join('\n') + '\n';
+  };
+  // check the whole listing reassembles to the same bytes; fall back to no labels if not
+  const same = src => { const r = assemble(src); if (r.errors.length) return false; const m = new Map(); for (const c of r.chunks) c.bytes.forEach((v, i) => m.set((c.addr + i) & 0xFFFF, v)); return m.size === bytesAt.size && [...bytesAt].every(([a, v]) => m.get(a) === v); };
+  let src = build(true);
+  if (!same(src)) src = build(false);
+  return src;
+}
+function showDisassembly(chunks, name) {
+  if ($('hexIn').value === hexFromAsm) return '';
+  const src = disassembleChunks(chunks, name);
+  prevAsm = $('asmIn').value;
+  $('asmIn').value = src;
+  try { localStorage.setItem(LS_ASM, src); } catch (e) {}
+  $('btnRestoreAsm').hidden = false;
+  return ' The Assembly tab now shows a disassembly of this code.';
+}
+
+// ---------- file import ----------
+const BIN_EXT = /\.(bin|rom|com)$/i, HEX_EXT = /\.(hex|ihx|ihex)$/i;
+function looksLikeHex(text) {
+  const lines = text.split(/\r?\n/).map(l => l.replace(/;.*$/, '').trim()).filter(Boolean);
+  if (!lines.length) return false;
+  if (lines.every(l => l.startsWith(':'))) return true;
+  return lines.every(l => /^([0-9a-f]{1,4}:\s*)?((0x|\$)?[0-9a-f]{1,2}h?[\s,]*)+$/i.test(l));
+}
+function binToHex(bytes, name) {
+  const out = [`; ${name}: ${bytes.length} bytes, loaded at the Load at address`];
+  for (let i = 0; i < bytes.length; i += 16) out.push(Array.from(bytes.slice(i, i + 16), h2).join(' ') + '   ; +' + h4(i));
+  return out.join('\n') + '\n';
+}
+function importFile(file) {
+  if (!file) return;
+  const msg = $('loadMsg');
+  if (file.size > 1024 * 1024) { msg.className = 'msg err'; msg.textContent = `${file.name} is ${Math.round(file.size / 1024)} KB, too large for a 64 KB address space.`; return; }
+  const reader = new FileReader();
+  reader.onerror = () => { msg.className = 'msg err'; msg.textContent = `Couldn't read ${file.name}.`; };
+  reader.onload = () => {
+    const bytes = new Uint8Array(reader.result);
+    const binary = BIN_EXT.test(file.name) || bytes.subarray(0, 4096).some(b => b === 0 || (b < 9));
+    let text, target, note;
+    if (binary) {
+      if (bytes.length > 65536) { msg.className = 'msg err'; msg.textContent = `${file.name} is ${bytes.length} bytes; an 8080 can address at most 65,536.`; return; }
+      text = binToHex(bytes, file.name); target = 'hex';
+      note = `Imported ${file.name} (${bytes.length} bytes of binary) into the Hex tab.`;
+    } else {
+      text = new TextDecoder().decode(bytes);
+      target = HEX_EXT.test(file.name) || looksLikeHex(text) ? 'hex' : 'asm';
+      const lines = text.split(/\r?\n/).length;
+      note = `Imported ${file.name} (${lines} line${lines === 1 ? '' : 's'}) into the ${target === 'hex' ? 'Hex' : 'Assembly'} tab.`;
+    }
+    $(target === 'hex' ? 'hexIn' : 'asmIn').value = text;
+    if (target === 'hex') { importedName = file.name; hexFromAsm = null; }
+    setMode(target);
+    try { localStorage.setItem(target === 'hex' ? '8080bench.hex' : '8080bench.asm', text); } catch (e) {}
+    msg.className = 'msg ok';
+    msg.textContent = note + ` Check Load at (now ${h4(parseInt($('loadAddr').value, 16) || 0)}h), then press ${target === 'hex' ? 'Load into memory' : 'Assemble and load'}.`;
+    $('loadAddr').focus(); $('loadAddr').select();
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ---------- events ----------
+function hexField(id, fn) { $(id).addEventListener('change', () => { const v = parseInt($(id).value, 16); if (!isNaN(v)) fn(v & 0xFF); $(id).value = h2(id === 'intVec' ? cpu.intVector : inDefault); render(); }); }
+function bind() {
+  $('btnReset').onclick = resetCPU;
+  $('btnClock').onclick = pulseClock;
+  $('btnStep').onclick = stepInstruction;
+  $('btnRun').onclick = () => running ? stopRun() : startRun();
+  $('speed').onchange = () => { runRate = $('speed').value; acc = 0; };
+  $('btnLoad').onclick = () => loadProgram(true);
+  $('btnRestoreAsm').onclick = () => { if (prevAsm === null) return; $('asmIn').value = prevAsm; prevAsm = null; $('btnRestoreAsm').hidden = true; try { localStorage.setItem(LS_ASM, $('asmIn').value); } catch (e) {} setMode('asm'); };
+  $('btnToHex').onclick = toHex;
+  $('btnImport').onclick = () => $('fileIn').click();
+  $('fileIn').onchange = () => { importFile($('fileIn').files[0]); $('fileIn').value = ''; };
+  for (const id of ['asmIn', 'hexIn']) {
+    const ta = $(id);
+    ta.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); ta.classList.add('drop'); } });
+    ta.addEventListener('dragleave', () => ta.classList.remove('drop'));
+    ta.addEventListener('drop', e => { if (!e.dataTransfer.files.length) return; e.preventDefault(); ta.classList.remove('drop'); importFile(e.dataTransfer.files[0]); });
+  }
+  $('loadAddr').addEventListener('keydown', e => { if (e.key === 'Enter') loadProgram(true); });
+  $('hexIn').addEventListener('input', () => { hexFromAsm = null; });
+  $('modeAsm').onclick = () => setMode('asm');
+  $('modeHex').onclick = () => setMode('hex');
+  $('memSize').onchange = () => { memSize = +$('memSize').value; disDirty = true; render(); };
+  $('unmapped').onchange = () => { mirror = $('unmapped').value === 'mirror'; disDirty = true; render(); };
+  hexField('intVec', v => { cpu.intVector = v; });
+  hexField('inDefault', v => { inDefault = v; });
+  $('btnPort').onclick = () => {
+    const p = parseInt($('portNo').value, 16), v = parseInt($('portVal').value, 16);
+    if (isNaN(p)) return;
+    if (isNaN(v)) portIn.delete(p & 0xFF); else portIn.set(p & 0xFF, v & 0xFF);
+    render();
+  };
+  let scrollRaf = 0;
+  const onScroll = fn => () => { if (scrollRaf) return; scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; fn(); }); };
+  $('disView').addEventListener('scroll', onScroll(() => renderDis(false)));
+  $('memView').addEventListener('scroll', onScroll(() => renderMem(false)));
+  window.addEventListener('resize', onScroll(() => { renderDis(false); renderMem(false); }));
+  $('dis').addEventListener('click', e => {
+    const row = e.target.closest('.dis-row'); if (!row) return;
+    if (row.dataset.a === undefined) return; const a = +row.dataset.a; if (breakpoints.has(a)) { breakpoints.delete(a); afterBps.add(a); } else if (afterBps.has(a)) afterBps.delete(a); else breakpoints.add(a); renderDis(false);
+  });
+  $('dis').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.dis-row')) { e.preventDefault(); e.target.click(); } });
+  $('memFrom').addEventListener('change', () => { const v = parseInt($('memFrom').value.replace(/^\$/, ''), 16); if (!isNaN(v)) memScrollTo(v); renderMem(false); });
+  $('memPC').onclick = () => { memScrollTo(regsView().pc); renderMem(false); };
+  $('memSP').onclick = () => { memScrollTo(regsView().sp); renderMem(false); };
+  $('mem').addEventListener('click', e => {
+    const td = e.target.closest('td.b'); if (!td || td.classList.contains('un') || td.querySelector('input')) return;
+    const a = +td.dataset.a;
+    const inp = document.createElement('input'); inp.value = h2(bus.read(a)); inp.maxLength = 2; inp.setAttribute('aria-label', 'Byte at ' + h4(a) + 'h');
+    td.textContent = ''; td.appendChild(inp); inp.focus(); inp.select();
+    let done = false;
+    const commit = save => { if (done) return; done = true; const v = parseInt(inp.value, 16); if (save && !isNaN(v)) bus.write(a, v & 0xFF); disDirty = true; render(); };
+    inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') commit(true); else if (ev.key === 'Escape') commit(false); });
+    inp.addEventListener('blur', () => commit(true));
+  });
+  document.addEventListener('keydown', e => {
+    if (e.target.closest('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === 'c') { e.preventDefault(); pulseClock(); }
+    else if (k === 's') { e.preventDefault(); stepInstruction(); }
+    else if (k === 'r') { e.preventDefault(); running ? stopRun() : startRun(); }
+  });
+  // snapshot register values at the start of each user action so changes highlight
+  for (const id of ['btnClock', 'btnStep', 'btnRun']) $(id).addEventListener('pointerdown', snapshotPrevRegs, true);
+  document.addEventListener('keydown', e => { if (!e.target.closest('input, textarea, select') && 'csr'.includes(e.key.toLowerCase())) snapshotPrevRegs(); }, true);
+  $('chip').addEventListener('pointerdown', e => { if (e.target.closest('[data-pin="PHI1"], [data-pin="PHI2"]')) snapshotPrevRegs(); }, true);
+}
+
+// ---------- register stops: halt when a register changes to a chosen value ----------
+const watches = new Map();
+let doneBefore = null, donePc = -1, hitReg = null, stopPop = null;
+function regVals(s) { const o = {}; for (const [n, g] of REGDEF) if (watches.has(n)) o[n] = g(s); return o; }
+function watchHit(before) {
+  if (!before) return null;
+  for (const [n, g] of REGDEF) if (watches.has(n) && g(cpu) === watches.get(n) && before[n] !== watches.get(n)) return n;
+  return null;
+}
+function stopCheck() { const b = doneBefore, a = donePc, m = doneMem; doneBefore = null; donePc = -1; doneMem = null; return watchHit(b) || memHit(m) || (afterBps.has(a) && cpu.pc !== a ? a : null); }
+const fmtReg = (n, v) => (regInputs[n].w === 4 ? h4(v) : h2(v)) + 'h';
+function watchStop(n) {
+  // n: register name (register stop), address (break after), {mem} (memory stop) or {pin} (pin stop)
+  let msg;
+  if (typeof n === 'number') { dbgHit = 'after:' + n; msg = 'Break after: PC left ' + h4(n) + 'h and is now at ' + h4(cpu.pc) + 'h'; }
+  else if (typeof n === 'string') { hitReg = n; dbgHit = 'reg:' + n; msg = 'Stopped: ' + n + ' changed to ' + fmtReg(n, watches.get(n)); }
+  else if (n.bus) { dbgHit = 'bus:' + n.bus + ':' + n.v; const cy = curT.k ? CYCNAME[curT.k] + ' ' + curT.t : curT.kind ? CYCNAME[curT.kind] : ''; msg = 'Stopped: ' + (n.bus === 'a' ? 'address bus = ' + h4(n.v) : 'data bus = ' + h2(n.v)) + 'h' + (curInstr ? ' during ' + h4(curInstr.pc) + 'h ' + curInstr.text : '') + (cy ? ' (' + cy + ')' : ''); }
+  else if (n.pin) { dbgHit = 'pin:' + n.pin; msg = 'Stopped: ' + pinLabel(n.pin) + ' went ' + pv(n.from) + '→' + pv(n.to) + (curInstr ? ' during ' + h4(curInstr.pc) + 'h ' + curInstr.text : ''); }
+  else { dbgHit = 'mem:' + n.mem; msg = 'Stopped: memory ' + h4(n.mem) + 'h changed ' + h2(n.from) + 'h→' + h2(n.to) + 'h'; }
+  if (running) stopRun(msg, true); else setStatus(msg, true);
+}
+function closeStop() { if (stopPop) { stopPop.remove(); stopPop = null; } }
+function openStop(btn, name, w) {
+  closeStop();
+  const pop = document.createElement('div'); pop.className = 'stoppop';
+  const cur = watches.has(name) ? (w === 4 ? h4 : h2)(watches.get(name)) : '';
+  pop.innerHTML = `<label>Stop when ${name} changes to <input type="text" class="mono" maxlength="${w}" value="${cur}" placeholder="${w === 4 ? '0000' : '00'}" aria-label="Stop value for ${name}" spellcheck="false" autocomplete="off">h</label><div class="row"><button class="primary" type="button" data-act="set">Set</button><button type="button" data-act="clear">Clear</button></div><div class="msg"></div>`;
+  btn.closest('.reg').appendChild(pop); stopPop = pop;
+  if (pop.getBoundingClientRect().right > innerWidth - 8) pop.classList.add('right');
+  const inp = pop.querySelector('input'); inp.focus(); inp.select();
+  const set = () => {
+    const s = inp.value.trim().replace(/^(\$|0x)/i, '').replace(/h$/i, '');
+    const max = w === 4 ? 0xFFFF : 0xFF;
+    if (!/^[0-9a-f]{1,4}$/i.test(s) || parseInt(s, 16) > max) { const m = pop.querySelector('.msg'); m.className = 'msg err'; m.textContent = `Enter a hex value from 0 to ${w === 4 ? 'FFFF' : 'FF'}.`; inp.focus(); return; }
+    watches.set(name, parseInt(s, 16)); closeStop(); btn.focus(); render();
+  };
+  pop.addEventListener('click', e => { e.stopPropagation(); const a = e.target.dataset.act; if (a === 'set') set(); else if (a === 'clear') { watches.delete(name); if (hitReg === name) hitReg = null; closeStop(); btn.focus(); render(); } });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); set(); } else if (e.key === 'Escape') { e.preventDefault(); closeStop(); btn.focus(); } });
+}
+document.addEventListener('click', e => { if (stopPop && !stopPop.contains(e.target)) closeStop(); });
+function renderStops() {
+  for (const [n] of REGDEF) {
+    const r = regInputs[n], on = watches.has(n);
+    r.btn.textContent = on ? fmtReg(n, watches.get(n)).slice(0, -1) : 'stop';
+    r.btn.classList.toggle('on', on);
+    r.btn.title = on ? `Halts when ${n} changes to ${fmtReg(n, watches.get(n))}. Click to change or clear.` : `Halt when ${n} changes to a value you choose`;
+    r.box.classList.toggle('hit', hitReg === n);
+  }
+}
+
+// ---------- debug pane: memory and pin stops, and a list of every debug point ----------
+const memWatches = new Map(), pinWatches = new Map(), busWatches = new Map();
+let memBefore = null, doneMem = null, pinHit = null, dbgHit = null, dbgSig = '';
+const peekMem = a => (typeof bus.peek === 'function' ? bus.peek(a & 0xFFFF) : bus.read(a & 0xFFFF));
+function memVals() { const o = new Map(); for (const a of memWatches.keys()) o.set(a, peekMem(a)); return o; }
+function memHit(before) {
+  if (!before) return null;
+  for (const [a, w] of memWatches) {
+    if (!before.has(a)) continue;
+    const f = before.get(a), v = peekMem(a);
+    if (v !== f && (w.to === null || v === w.to)) return { mem: a, from: f, to: v };
+  }
+  return null;
+}
+const pv = v => v === 'z' ? 'Z' : String(v);
+const pinLabel = n => n === 'RW' ? 'R/W' : (ACTIVE_LOW.has(n) ? '/' : '') + ((typeof PIN_LABEL !== 'undefined' && PIN_LABEL[n]) || n);
+function pinCheck() {
+  for (const [n, w] of pinWatches) {
+    const v = pinValue(n);
+    if (v === w.prev) continue;
+    const from = w.prev; w.prev = v;
+    if (!pinHit && (w.edge === 'any' || (w.edge === 'rise' && v === 1) || (w.edge === 'fall' && v === 0))) pinHit = { pin: n, from, to: v };
+  }
+  for (const w of busWatches.values()) {
+    const v = busVal(w.bus), was = w.prev; w.prev = v;
+    if (!pinHit && v === w.v && was !== w.v) pinHit = { bus: w.bus, v };
+  }
+}
+function busVal(b) { const v = b === 'a' ? curT.a : curT.d; return v === null || v === undefined || v === 'z' ? null : v; }
+function pinSync() { for (const [n, w] of pinWatches) w.prev = pinValue(n); for (const w of busWatches.values()) w.prev = busVal(w.bus); }
+function takePin() { const h = pinHit; pinHit = null; return h; }
+function bpText() { dbgHit = 'at:' + cpu.pc; return 'Breakpoint at ' + h4(cpu.pc) + 'h'; }
+const DBG_PINS = PINS.filter(([, n, k]) => 'oib'.includes(k) && !/^(CLK|PHI\d)$/.test(n))
+  .sort((x, y) => { const g = n => /^A\d/.test(n) ? 1 : /^D\d/.test(n) ? 2 : 0, d = n => +(n.match(/\d+$/) || [0])[0]; return g(x[1]) - g(y[1]) || (g(x[1]) ? d(x[1]) - d(y[1]) : x[0] - y[0]); });
+$('dbgPin').innerHTML = DBG_PINS.map(([num, n]) => `<option value="${n}">${esc(pinLabel(n))} · pin ${num}</option>`).join('');
+function dbgFields() {
+  const t = $('dbgType').value;
+  $('dbgAddrF').hidden = t === 'pin' || t === 'dbus'; $('dbgMemF').hidden = t !== 'mem'; $('dbgPinF').hidden = t !== 'pin'; $('dbgBusF').hidden = t !== 'dbus';
+  $('dbgMemVal').hidden = $('dbgMemCond').value !== 'to';
+  $('dbgMsg').textContent = ''; $('dbgMsg').className = 'msg';
+}
+function dbgAdd() {
+  const t = $('dbgType').value, msg = $('dbgMsg');
+  const err = s => { msg.className = 'msg err'; msg.textContent = s; };
+  const hex = (s, n) => { s = s.trim().replace(/^(\$|0x)/i, '').replace(/h$/i, ''); return new RegExp(`^[0-9a-f]{1,${n}}$`, 'i').test(s) ? parseInt(s, 16) : null; };
+  if (t === 'pin') { const n = $('dbgPin').value; pinWatches.set(n, { edge: $('dbgEdge').value, prev: pinValue(n) }); }
+  else if (t === 'dbus') { const v = hex($('dbgBusVal').value, 2); if (v === null) { err('Enter a byte value from 00 to FF.'); $('dbgBusVal').focus(); return; } busWatches.set('d:' + v, { bus: 'd', v, prev: busVal('d') }); }
+  else {
+    const a = hex($('dbgAddr').value, 4);
+    if (a === null) { err('Enter an address from 0000 to FFFF.'); $('dbgAddr').focus(); return; }
+    if (t === 'abus') busWatches.set('a:' + a, { bus: 'a', v: a, prev: busVal('a') });
+    else if (t === 'at') { afterBps.delete(a); breakpoints.add(a); }
+    else if (t === 'after') { breakpoints.delete(a); afterBps.add(a); }
+    else {
+      let to = null;
+      if ($('dbgMemCond').value === 'to') { to = hex($('dbgMemVal').value, 2); if (to === null) { err('Enter a byte value from 00 to FF.'); $('dbgMemVal').focus(); return; } }
+      memWatches.set(a, { to });
+    }
+  }
+  msg.className = 'msg'; msg.textContent = '';
+  render();
+}
+function dbgRemove(k) {
+  const i = k.indexOf(':'), t = k.slice(0, i), v = k.slice(i + 1);
+  if (t === 'at') breakpoints.delete(+v); else if (t === 'after') afterBps.delete(+v);
+  else if (t === 'reg') { watches.delete(v); if (hitReg === v) hitReg = null; }
+  else if (t === 'mem') memWatches.delete(+v); else if (t === 'pin') pinWatches.delete(v); else if (t === 'pfault') setPinFault(v, null); else if (t === 'bus') busWatches.delete(v);
+  if (dbgHit === k) dbgHit = null;
+  render();
+}
+function dbgGo(k) {
+  const i = k.indexOf(':'), t = k.slice(0, i), v = k.slice(i + 1);
+  if (t === 'at' || t === 'after') {
+    if (!disLines.length || disDirty) buildDis(regsView().pc);
+    const view = $('disView'); view.scrollTop = Math.max(0, lineIndex(+v) * DIS_ROW - Math.round(view.clientHeight / 3)); renderDis(false);
+  } else if (t === 'mem') { memScrollTo(+v); renderMem(false); }
+  else if (t === 'reg') setTimeout(() => regInputs[v].btn.click());
+  else if (t === 'pin') { const g = pinEls[v] && pinEls[v].g; if (g) { g.classList.add('changed'); g.scrollIntoView({ block: 'nearest' }); } }
+}
+function renderDebug() {
+  const items = [], sorted = s => [...s].sort((x, y) => x - y);
+  const dtext = a => { try { return disasm(peekMem, a).text; } catch (e) { return ''; } };
+  const now = !running;
+  for (const a of sorted(breakpoints)) items.push(['at:' + a, 'break at', h4(a) + 'h  ' + dtext(a)]);
+  for (const a of sorted(afterBps)) items.push(['after:' + a, 'break after', h4(a) + 'h  ' + dtext(a)]);
+  for (const [n] of REGDEF) if (watches.has(n)) items.push(['reg:' + n, 'register', n + ' becomes ' + fmtReg(n, watches.get(n))]);
+  for (const a of sorted(memWatches.keys())) { const w = memWatches.get(a); items.push(['mem:' + a, 'memory', h4(a) + 'h ' + (w.to === null ? 'changes' : 'becomes ' + h2(w.to) + 'h') + (now ? ', now ' + h2(peekMem(a)) + 'h' : '')]); }
+  for (const [n, w] of pinWatches) items.push(['pin:' + n, 'pin', pinLabel(n) + ' ' + { any: 'changes', rise: 'goes high', fall: 'goes low' }[w.edge] + (now ? ', now ' + pv(pinValue(n)) : '')]);
+  for (const w of [...busWatches.values()].sort((x, y) => (x.bus > y.bus) - (x.bus < y.bus) || x.v - y.v)) { const cur = busVal(w.bus); items.push(['bus:' + w.bus + ':' + w.v, w.bus === 'a' ? 'address bus' : 'data bus', 'becomes ' + (w.bus === 'a' ? h4(w.v) : h2(w.v)) + 'h' + (now ? ', now ' + (cur === null ? 'floating' : (w.bus === 'a' ? h4(cur) : h2(cur)) + 'h') : '')]); }
+  for (const [n, v] of Object.entries(pinF)) items.push(['pfault:' + n, 'pin fault', faultText(n, v)]);
+  $('dbgCount').textContent = items.length ? items.length + ' active' : '';
+  const sig = JSON.stringify(items) + dbgHit;
+  if (sig === dbgSig) return;
+  dbgSig = sig;
+  $('dbgList').innerHTML = items.length ? items.map(([k, kind, d]) => `<li class="dbg-item${k === dbgHit ? ' hit' : ''}"><span class="kind">${kind}</span><button type="button" class="go" data-key="${k}" title="Show">${esc(d)}</button><button type="button" class="x" data-key="${k}" aria-label="Remove ${kind} ${esc(d)}" title="Remove">×</button></li>`).join('')
+    : '<li class="empty">No debug points yet. Add one above, click a line in the disassembly, or click stop beside a register.</li>';
+  $('dbgClear').hidden = !items.length;
+}
+$('dbgType').onchange = dbgFields; $('dbgMemCond').onchange = dbgFields;
+$('dbgAdd').onclick = dbgAdd;
+for (const id of ['dbgAddr', 'dbgMemVal', 'dbgBusVal']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); dbgAdd(); } });
+$('dbgList').addEventListener('click', e => { const b = e.target.closest('button[data-key]'); if (!b) return; b.classList.contains('x') ? dbgRemove(b.dataset.key) : dbgGo(b.dataset.key); });
+$('dbgClear').onclick = () => { for (const n of Object.keys(pinF)) delete pinF[n]; syncPins(); breakpoints.clear(); afterBps.clear(); watches.clear(); memWatches.clear(); pinWatches.clear(); busWatches.clear(); hitReg = null; dbgHit = null; render(); };
+// ---------- memory bitmap: every bit as a pixel ----------
+// Each byte is a row of 8 pixels (bit 7 on the left); each strip is one 256-byte page, top to bottom; a band holds
+// 32 pages (8K). An 8-pixel margin above each band carries the markers. A band is only redrawn when its bytes,
+// the theme or a marker changes, and at most four times a second while running.
+const BMP = { size: 0x10000, read: a => mem[a], has: () => true, what: 'memory' };
+const BMP_TOP = 8, BMP_BAND = 0x2000, bmpBands = [];
+let bmpAt = 0, bmpTheme = '', bmpInk = [0, 0, 0], bmpPaper = [255, 255, 255];
+function bmpAddr(e, band) {
+  const r = band.cv.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) * band.cv.width / r.width), y = Math.floor((e.clientY - r.top) * band.cv.height / r.height) - BMP_TOP;
+  if (!BMP.has() || x < 0 || y < 0 || y > 255 || x >= band.cv.width) return -1;
+  return band.base + (x >> 3) * 256 + y;
+}
+{
+  const n = Math.ceil(BMP.size / BMP_BAND), box = $('bmpBands');
+  for (let b = 0; b < n; b++) {
+    const bytes = Math.min(BMP_BAND, BMP.size - b * BMP_BAND), d = document.createElement('div'); d.className = 'bmpband';
+    if (n > 1) d.innerHTML = `<div class="cap">${h4(b * BMP_BAND)}h-${h4(b * BMP_BAND + bytes - 1)}h</div>`;
+    const cv = document.createElement('canvas'); cv.width = bytes / 256 * 8; cv.height = 256 + BMP_TOP; d.appendChild(cv); box.appendChild(d);
+    const band = { cv, ctx: cv.getContext('2d', { willReadFrequently: true }), base: b * BMP_BAND, bytes, img: null, sig: null, mark: null }; bmpBands.push(band);
+    cv.addEventListener('mousemove', e => {
+      const a = bmpAddr(e, band); if (a < 0) return; const v = BMP.read(a); let dis = ''; try { dis = disasm(x => BMP.read((x & 0xFFFF) % BMP.size), a).text; } catch (err) {}
+      $('bmpRead').innerHTML = `<b>${h4(a)}h</b>: <b>${h2(v)}h</b> ${v.toString(2).padStart(8, '0').replace(/0/g, '·').replace(/1/g, '█')} · ${esc(dis)}`;
+    });
+    cv.addEventListener('click', e => { const a = bmpAddr(e, band); if (a < 0) return; $('memFollow').checked = false; $('memFrom').value = h4(a); memScrollTo(a); renderMem(false); });
+  }
+  window.addEventListener('resize', () => { if (!running) bmpDraw(true); });
+}
+function bmpDraw(force) {
+  const now = performance.now(); if (running && !force && now - bmpAt < 250) return; bmpAt = now;
+  const cs = getComputedStyle(document.documentElement), theme = cs.getPropertyValue('--ink') + cs.getPropertyValue('--panel'), has = BMP.has();
+  if (theme !== bmpTheme) {
+    bmpTheme = theme; const c = bmpBands[0].ctx, col = v => { c.fillStyle = cs.getPropertyValue(v).trim() || '#000'; c.fillRect(0, 0, 1, 1); return c.getImageData(0, 0, 1, 1).data; };
+    bmpInk = col('--ink'); bmpPaper = col('--panel'); for (const b of bmpBands) b.sig = null;
+  }
+  const rv = regsView(), pc = rv.pc, sp = rv.sp !== undefined ? rv.sp : rv.s !== undefined ? 0x100 + rv.s : -1;
+  const box = $('bmpBands'), room = box.clientWidth - 16 - (box.offsetWidth - box.clientWidth), dpr = Math.max(1, Math.round((window.devicePixelRatio || 1) * 4) / 4);
+  for (const b of bmpBands) {
+    const W = b.cv.width;
+    let s = has ? 1 : 0; if (has) for (let i = 0; i < b.bytes; i++) s = (Math.imul(s, 31) + BMP.read(b.base + i)) | 0;
+    if (s !== b.sig) {
+      b.sig = s; b.mark = null; const img = b.img || (b.img = b.ctx.createImageData(W, b.cv.height)), d = img.data;
+      for (let o = 0; o < d.length; o += 4) { d[o] = bmpPaper[0]; d[o + 1] = bmpPaper[1]; d[o + 2] = bmpPaper[2]; d[o + 3] = 255; }
+      if (has) for (let i = 0; i < b.bytes; i++) {
+        const v = BMP.read(b.base + i); if (!v) continue; const x0 = (i >> 8) * 8, y = (i & 0xFF) + BMP_TOP;
+        for (let k = 0; k < 8; k++) if ((v >> (7 - k)) & 1) { const o = (y * W + x0 + k) * 4; d[o] = bmpInk[0]; d[o + 1] = bmpInk[1]; d[o + 2] = bmpInk[2]; }
+      }
+    }
+    const inB = a => has && a >= b.base && a < b.base + b.bytes, mark = (inB(pc) ? pc : -1) + '|' + (inB(sp) ? sp : -1);
+    if (mark !== b.mark) {
+      b.mark = mark; b.ctx.putImageData(b.img, 0, 0);
+      const box2 = (a, colr) => { const x = ((a - b.base) >> 8) * 8, y = ((a - b.base) & 0xFF) + BMP_TOP; b.ctx.fillStyle = colr; b.ctx.fillRect(x, 0, 8, 3); b.ctx.fillRect(x - 1, y - 1, 10, 1); b.ctx.fillRect(x - 1, y + 1, 10, 1); b.ctx.fillRect(x - 1, y, 1, 1); b.ctx.fillRect(x + 8, y, 1, 1); };
+      if (inB(sp)) box2(sp, cs.getPropertyValue('--sel').trim() || '#2a6fb0');
+      if (inB(pc)) box2(pc, '#e0322d');
+    }
+    const scale = Math.max(1, Math.min(3, Math.floor(room / W * dpr) / dpr)), cssW = (W * scale) + 'px'; if (b.cv.style.width !== cssW) b.cv.style.width = cssW;
+  }
+  const info = has ? `${BMP.size.toLocaleString('en-AU')} bytes${bmpBands.length > 1 ? ' · ' + bmpBands.length + ' bands of 8K' : ''}` : 'no ' + BMP.what; if ($('bmpInfo').textContent !== info) $('bmpInfo').textContent = info;
+}
+// ---------- dump memory to a file ----------
+// Files leave through the claude.ai viewer's save prompt when this page runs there (it accepts .txt and .zip, so the
+// binary dump goes inside a .zip); anywhere else, through an ordinary browser download.
+const benchSaver = window.claude && typeof window.claude.use === 'function' ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
+function benchCrc(b) { let c = ~0; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xEDB88320 : c >>> 1; } return ~c >>> 0; }
+function benchZip(name, bytes) {   // one stored (uncompressed) file
+  const n = new TextEncoder().encode(name), crc = benchCrc(bytes), len = bytes.length, le = (v, w) => Array.from({ length: w }, (_, i) => (v >>> (8 * i)) & 0xFF);
+  const common = [...le(20, 2), 0, 0, 0, 0, 0, 0, 0x21, 0, ...le(crc, 4), ...le(len, 4), ...le(len, 4), ...le(n.length, 2), 0, 0];
+  const local = [0x50, 0x4B, 3, 4, ...common], central = [0x50, 0x4B, 1, 2, 20, 0, ...common, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  const end = [0x50, 0x4B, 5, 6, 0, 0, 0, 0, 1, 0, 1, 0, ...le(central.length + n.length, 4), ...le(local.length + n.length + len, 4), 0, 0];
+  return new Blob([new Uint8Array(local), n, bytes, new Uint8Array(central), n, new Uint8Array(end)]);
+}
+async function benchDownload(name, data, type) {   // resolves to the name the file was saved under, or null if declined
+  const saver = await benchSaver;
+  if (saver) {
+    let fname = name, body = data; if (!/\.txt$/i.test(name)) { fname = name + '.zip'; body = benchZip(name, data); }
+    try { await saver.save({ filename: fname, data: body }); return fname; } catch (e) { if (e && e.code === 'declined') return null; throw e; }
+  }
+  const url = URL.createObjectURL(new Blob([data], { type })), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+  return name;
+}
+function benchStamp() { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; }
+function memSnapshot() { const b = new Uint8Array(0x10000); for (let a = 0; a < 0x10000; a++) b[a] = peekMem(a); return b; }
+function memListing(b) {
+  const out = ['8080 Bench memory dump: 64 KB as the CPU sees it, ' + new Date().toLocaleString('en-AU'), ''];
+  const rv = regsView(); out.push('Registers', '  ' + REGDEF.map(([n, get]) => n + ' ' + fmtReg(n, get(rv))).join('  '), '');
+  out.push('Hex dump (a row of * stands for rows identical to the one above)');
+  let prev = null, starred = false;
+  for (let r = 0; r < 0x10000; r += 16) {
+    const row = b.subarray(r, r + 16), key = row.join(',');
+    if (key === prev && r + 16 < 0x10000) { if (!starred) { out.push('*'); starred = true; } continue; }
+    prev = key; starred = false;
+    const hex = [...row].map(v => h2(v)), txt = [...row].map(v => v >= 0x20 && v < 0x7F ? String.fromCharCode(v) : '.').join('');
+    out.push(`${h4(r)}  ${hex.slice(0, 8).join(' ')}  ${hex.slice(8).join(' ')}  ${txt}`);
+  }
+  return out.join('\n') + '\n';
+}
+function memDumpDone(p, what) {
+  const m = $('memDumpMsg');
+  p.then(n => { if (n) { m.className = 'msg ok'; m.textContent = `${what} saved as ${n} (look in your downloads).`; } else { m.className = 'msg'; m.textContent = 'Not saved: the download was declined.'; } })
+   .catch(e => { m.className = 'msg err'; m.textContent = 'Could not save the file' + (e && e.message ? ': ' + e.message : '.'); });
+}
+$('memDumpBin').onclick = () => memDumpDone(benchDownload(`8080-memory-${benchStamp()}.bin`, memSnapshot(), 'application/octet-stream'), 'Memory (65,536 bytes, byte 0 is address 0000h)');
+$('memDumpTxt').onclick = () => memDumpDone(benchDownload(`8080-memory-${benchStamp()}.txt`, memListing(memSnapshot()), 'text/plain;charset=utf-8'), 'Memory listing');
+// ---------- master reset: memory, ROM, every debug point and the input pins ----------
+function masterReset() {
+  if (running) stopRun();
+  $('dbgClear').onclick();
+  Object.assign(pinsU, PIN_DEFAULT); syncPins();
+  mem.fill(0);
+  resetCPU();
+  if (typeof disDirty !== 'undefined') disDirty = true;
+  setStatus('Master reset: ROM and RAM (all 64K) cleared; all breakpoints and stops removed; input pins released');
+  render();
+}
+let masterArm = null;
+function masterDisarm() { clearTimeout(masterArm); masterArm = null; const b = $('btnMaster'); b.textContent = 'Master reset'; b.classList.remove('armed'); }
+$('btnMaster').onclick = () => {
+  if (!masterArm) { const b = $('btnMaster'); b.textContent = 'Click again to clear everything'; b.classList.add('armed'); masterArm = setTimeout(masterDisarm, 3000); return; }
+  masterDisarm(); masterReset();
+};
+dbgFields();
+
+// ---------- collapsible side panels ----------
+for (const sec of document.querySelectorAll('.side .panel')) {
+  const btn = sec.querySelector('.fold'), key = document.title.replace(/\W/g, '') + '.fold.' + sec.id;
+  const set = c => { sec.classList.toggle('collapsed', c); btn.textContent = c ? '«' : '»'; btn.title = c ? 'Expand' : 'Collapse'; btn.setAttribute('aria-expanded', !c); };
+  try { set(localStorage.getItem(key) === '1'); } catch (e) {}
+  const toggle = () => { const c = !sec.classList.contains('collapsed'); set(c); try { localStorage.setItem(key, c ? '1' : '0'); } catch (e) {} window.dispatchEvent(new Event('resize')); };
+  btn.addEventListener('click', e => { e.stopPropagation(); toggle(); });
+  sec.addEventListener('click', () => { if (sec.classList.contains('collapsed')) toggle(); });
+}
+
+// ---------- init ----------
+buildChip(); buildRegs(); bind();
+let savedHex = null, savedAsm = null, savedMode = null;
+try { savedHex = localStorage.getItem('8080bench.hex'); savedAsm = localStorage.getItem('8080bench.asm'); savedMode = localStorage.getItem('8080bench.mode'); const la = localStorage.getItem('8080bench.loadAddr'); if (la && /^[0-9A-F]{4}$/.test(la)) $('loadAddr').value = la; } catch (e) {}
+$('hexIn').value = savedHex || SAMPLE;
+$('asmIn').value = savedAsm || SAMPLE_ASM;
+portIn.set(0x02, 0x5A);
+setMode(savedMode === 'hex' ? 'hex' : 'asm');
+loadProgram();
+if ($('loadMsg').classList.contains('ok')) $('loadMsg').textContent += ' Press Step instruction to begin.';
+})();
+</script>
+</html>
