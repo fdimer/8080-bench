@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>8080 Bench</title>
+<title>Altair 8800</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -291,11 +291,50 @@ table.mem td.b.mw { box-shadow: inset 0 0 0 1.5px var(--warn); }
 #cpuFig .pin.forced .nm { fill: var(--warn); }
 #cpuFig .pin.forced.fz .ring { stroke-dasharray: 2 3; }
 #cpuFaults { display: block; text-align: center; margin-top: 2px; color: var(--warn); font-size: 12px; }
+/* Altair 8800 front panel and terminal */
+.altair { background: #1d2330; color: #e9edf2; border-radius: 10px; padding: 16px 22px 14px; margin-bottom: 14px; overflow-x: auto; border: 1px solid #0d1118; }
+.ap-inner { min-width: 980px; }
+.ap-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 10px; }
+.ap-head .logo { font-family: var(--font-ui); font-weight: 700; font-size: 22px; letter-spacing: 0.08em; color: #f3f5f8; }
+.ap-head .mits { font-size: 12px; letter-spacing: 0.2em; color: #9aa6b5; }
+.ap-head .vfd { margin-left: auto; font-family: var(--font-mono); font-size: 15px; letter-spacing: 0.06em; background: #071311; color: #47f0c4; padding: 4px 12px; border-radius: 4px; border: 1px solid #13362e; min-width: 330px; white-space: pre; text-shadow: 0 0 6px rgba(71, 240, 196, 0.55); }
+.ap-row { display: flex; align-items: flex-end; gap: 0; margin: 4px 0; }
+.ap-grp { display: flex; gap: 0; padding: 4px 6px 2px; border-radius: 4px; }
+.ap-grp.band { background: rgba(255, 255, 255, 0.07); }
+.ap-cell { width: 40px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.ap-cell .lb { font-size: 10px; letter-spacing: 0.04em; color: #c7cfd9; white-space: nowrap; height: 13px; }
+.ap-led { width: 13px; height: 13px; border-radius: 50%; background: #3a1210; border: 1px solid #000; box-shadow: inset 0 0 2px #000; }
+.ap-led i { display: block; width: 100%; height: 100%; border-radius: 50%; background: #ff3b2f; box-shadow: 0 0 8px 2px rgba(255, 70, 50, 0.75); opacity: 0; }
+.ap-sp { width: 22px; }
+.ap-sw { width: 26px; height: 42px; position: relative; cursor: pointer; border: 0; padding: 0; background: transparent; }
+.ap-sw::before { content: ""; position: absolute; left: 6px; top: 13px; width: 14px; height: 16px; border-radius: 3px; background: #0b0d11; box-shadow: inset 0 0 0 1px #4a5160; }
+.ap-sw .lev { position: absolute; left: 10px; width: 6px; height: 18px; border-radius: 3px; background: linear-gradient(90deg, #8d96a3, #eef1f5 45%, #8d96a3); }
+.ap-sw .lev::after { content: ""; position: absolute; left: -2px; width: 10px; height: 7px; border-radius: 4px; background: #f6f7f9; box-shadow: 0 0 0 1px #6b7380; }
+.ap-sw[data-pos="up"] .lev { top: 3px; } .ap-sw[data-pos="up"] .lev::after { top: -2px; }
+.ap-sw[data-pos="down"] .lev { top: 21px; } .ap-sw[data-pos="down"] .lev::after { bottom: -2px; }
+.ap-sw[data-pos="mid"] .lev { top: 12px; height: 18px; } .ap-sw[data-pos="mid"] .lev::after { top: 6px; }
+.ap-sw:focus-visible { outline: 2px solid #5aa6dd; outline-offset: 1px; border-radius: 4px; }
+.ap-ctl { width: 92px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.ap-ctl .lb { font-size: 10px; letter-spacing: 0.05em; color: #e9edf2; text-align: center; line-height: 1.15; min-height: 24px; display: flex; align-items: flex-end; }
+.ap-ctl .lb.bot { align-items: flex-start; min-height: 24px; }
+.ap-ctl .ap-sw { height: 46px; }
+.ap-rule { font-size: 10px; letter-spacing: 0.1em; color: #9aa6b5; text-align: center; border-top: 1px solid #5a6474; margin: 0 6px; padding-top: 2px; }
+.ap-hexrow { display: flex; flex-wrap: wrap; gap: 6px 22px; font-family: var(--font-mono); font-size: 12.5px; color: #aeb8c5; margin-top: 8px; }
+.ap-hexrow b { color: #f3f5f8; font-weight: 500; }
+.ap-off .ap-led i { opacity: 0 !important; }
+.termwrap { margin-bottom: 14px; }
+.altterm { height: 25.5em; overflow: auto; padding: 8px 10px; background: #0b130e; color: #8fe6a0; border-radius: 6px; border: 2px solid #33443a; font-size: 13px; line-height: 1.25; white-space: pre; outline: none; cursor: text; margin: 6px 0; }
+.altterm:focus { border-color: var(--sel); }
+.altterm .cur { background: #8fe6a0; color: #0b130e; }
+.altterm:not(:focus) .cur { background: transparent; color: inherit; outline: 1px solid #8fe6a0; }
+.sio2 { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-family: var(--font-mono); font-size: 12.5px; }
+.sio2 dt { color: var(--muted); font-family: var(--font-ui); }
+.sio2 dd { margin: 0; }
 </style>
 
 <div class="wrap">
   <header class="top">
-    <h1>8080 Bench <span>· CPU and bus debugger</span></h1>
+    <h1>Altair 8800 <span>· on 8080 Bench</span></h1>
     <div id="status" class="status">Ready</div>
     <div class="counters">
       <span>T-states <b id="cntT">0</b></span>
@@ -317,10 +356,41 @@ table.mem td.b.mw { box-shadow: inset 0 0 0 1.5px var(--warn); }
         <option value="1000">Clock 1 kHz</option>
         <option value="5000">Clock 5 kHz</option>
         <option value="10000">Clock 10 kHz</option>
-        <option value="max" selected>Full speed</option>
+        <option value="real" selected>2 MHz (Altair)</option>
+        <option value="max">Full speed</option>
       </select>
     </label>
   </div>
+
+  <section class="altair" id="altPanel" aria-label="Altair 8800 front panel">
+    <div class="ap-inner">
+      <div class="ap-head"><span class="logo">ALTAIR 8800</span><span class="mits">MITS · COMPUTER</span><span class="vfd" id="apVfd" title="What the hex display planned for the Altair clone would show: the address, data and status while the machine is stopped (WAIT) or halted (HLTA), and RUN while it runs">----</span></div>
+      <div class="ap-row" id="apRowA"></div>
+      <div class="ap-row" id="apRowB"></div>
+      <div class="ap-row" id="apRowC"></div>
+      <div class="ap-row" id="apRowD"></div>
+      <div class="ap-row" id="apRowE"></div>
+      <div class="ap-hexrow"><span>Address <b id="apHexA">0000</b>h</span><span>Data <b id="apHexD">00</b>h</span><span>Switches <b id="apHexS">0000</b>h (sense <b id="apHexSS">00</b>h, data <b id="apHexSD">00</b>h)</span><span id="apNote"></span></div>
+    </div>
+  </section>
+
+  <section class="panel termwrap">
+    <h2>Terminal <span class="aside">88-2SIO port 0 (10h, 11h) · RS-232</span></h2>
+    <div class="row" style="margin-top:0">
+      <label class="inline" title="Send letters as capitals, as the terminals of the time did: Altair BASIC wants upper case"><input type="checkbox" id="atCaps" checked> Capitals</label>
+      <button id="atClear" type="button">Clear screen</button>
+      <button id="atTape" type="button" title="A paper tape image (.tap, .bin, .hex as text…): its bytes are sent into port 0 at the baud rate, as a Teletype's reader would">Read paper tape…</button>
+      <button id="atTapeStop" type="button" hidden>Stop the tape</button>
+      <input type="file" id="atTapeFile" hidden>
+      <span class="mono" id="atInfo" style="font-size:12px;color:var(--muted)"></span>
+    </div>
+    <pre class="altterm mono" id="atTerm" tabindex="0" aria-label="Terminal: click it and type"></pre>
+    <div class="row" style="margin-top:4px">
+      <textarea id="atPaste" class="mono" rows="2" style="min-height:0;flex:1 1 300px" spellcheck="false" placeholder="Text to send through the terminal: a BASIC program, answers to MEMORY SIZE?…"></textarea>
+      <button id="atSend" type="button" title="Sends the text into port 0, one character as the 2SIO takes each">Send</button>
+    </div>
+    <p class="hint">Click the terminal and type: each key goes to port 0's receiver, and whatever the program writes to port 0 appears here. Bit 7 is cleared on screen, as a 7-bit terminal shows it. Read paper tape feeds a tape image through the same port, as the Teletype's reader did: toggle in a loader, set the sense switches it wants, RUN, then read the tape. The tapes and loaders are not included.</p>
+  </section>
 
   <div class="grid">
     <div class="col">
@@ -360,8 +430,8 @@ table.mem td.b.mw { box-shadow: inset 0 0 0 1.5px var(--warn); }
       </section>
 
       <section class="panel">
-        <h2>I/O ports <span class="aside">last value written by OUT</span></h2>
-        <div class="latches" id="latches"></div>
+        <h2>88-2SIO <span class="aside">two 6850 ACIAs at 10h–13h</span></h2>
+        <dl class="sio2" id="sio2"></dl>
         <div class="iolog" id="iolog"></div>
       </section>
     </div>
@@ -445,33 +515,20 @@ table.mem td.b.mw { box-shadow: inset 0 0 0 1.5px var(--warn); }
       <section class="panel" id="pSystem">
         <h2>System<button class="fold" type="button" aria-expanded="true" title="Collapse">»</button></h2>
         <div class="fieldgrid">
-          <label for="memSize">Installed memory</label>
-          <select id="memSize">
-            <option value="1024">1 KB (0000–03FF)</option>
-            <option value="2048">2 KB (0000–07FF)</option>
-            <option value="4096" selected>4 KB (0000–0FFF)</option>
-            <option value="8192">8 KB (0000–1FFF)</option>
-            <option value="16384">16 KB (0000–3FFF)</option>
-            <option value="32768">32 KB (0000–7FFF)</option>
-            <option value="49152">48 KB (0000–BFFF)</option>
-            <option value="65536">64 KB (0000–FFFF)</option>
-          </select>
-          <label for="unmapped">Above top of memory</label>
-          <select id="unmapped">
-            <option value="ff">Reads return FFh, writes ignored</option>
-            <option value="mirror">Mirrors installed memory</option>
-          </select>
+          <label for="memKind">Memory boards</label>
+          <select id="memKind"><option value="1K" selected>88-1MCS, 1K static, write protect</option><option value="16K">88-16MCS, 16K static, no protect</option></select>
+          <label for="memCount">Fitted</label>
+          <select id="memCount"></select>
+          <label for="baud0">2SIO port 0 baud</label>
+          <select id="baud0"></select>
+          <label for="baud1">2SIO port 1 baud</label>
+          <select id="baud1"></select>
+          <label for="intJ">Interrupt jumper</label>
+          <label class="inline"><input type="checkbox" id="intJ"> 2SIO IRQ to PINT</label>
           <label for="intVec">Data bus during INTA</label>
-          <input id="intVec" type="text" class="mono" value="FF" size="3" maxlength="2" title="Instruction the interrupting device places on the bus, normally an RST: C7h is RST 0 … FFh is RST 7. FFh is also what a floating bus reads, as on an Altair with no interrupt controller.">
-          <label for="inDefault">IN reads return</label>
-          <input id="inDefault" type="text" class="mono" value="FF" size="3" maxlength="2" title="Byte returned by IN for ports with no value set below">
+          <input id="intVec" type="text" class="mono" value="FF" size="3" maxlength="2" title="Instruction on the bus during an interrupt acknowledge. With no vectored interrupt board, nothing drives the bus and the pull-ups make it FFh: RST 7.">
         </div>
-        <div class="row">
-          <label class="inline" for="portNo">Port <input id="portNo" type="text" class="mono" value="02" size="3" maxlength="2"></label>
-          <label class="inline" for="portVal">returns <input id="portVal" type="text" class="mono" value="5A" size="3" maxlength="2"></label>
-          <button id="btnPort">Set input port</button>
-        </div>
-        <div class="msg" id="portList"></div>
+        <p class="hint">Memory starts at 0000h; above the last board nothing answers (reads FFh). The baud rates are the 2SIO's jumpers (the ACIA's clock is 16 times the rate); a program that sets ÷64 runs the port at a quarter of it. With the interrupt jumper in, a port whose control register enables interrupts raises INT; nothing supplies a vector, so the CPU runs RST 7.</p>
       </section>
     </div>
   </div>
@@ -479,56 +536,63 @@ table.mem td.b.mw { box-shadow: inset 0 0 0 1.5px var(--warn); }
 
 <script src="src/i8080core.js"></script>
 <script src="src/i8080asm.js"></script>
+<script src="src/altair.js"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
-const SAMPLE_ASM = `; Sample program: counts on output port 01H
-; and keeps a copy of the count in memory.
-; Code starts at the Load at address (or use ORG).
-PORT    EQU  01H
-start:  LXI  SP,1000H       ; stack at top of 4 KB
-        MVI  A,0
-loop:   OUT  PORT
-        INR  A
-        STA  count
-        CALL copy
+const SAMPLE_ASM = `; Echo: every key typed on the terminal comes back in capitals.
+; 88-2SIO port 0: status/control 10H, data 11H.
+; After loading, flip RUN on the front panel and type in the terminal.
+        ORG  0
+start:  MVI  A,3        ; master reset the ACIA
+        OUT  10H
+        MVI  A,15H      ; divide by 16, 8 data bits, 1 stop bit
+        OUT  10H
+loop:   IN   10H        ; wait for a character: RDRF is bit 0
+        RRC
+        JNC  loop
+        IN   11H
+        CPI  'a'        ; lower case to capitals
+        JC   send
+        CPI  'z'+1
+        JNC  send
+        SUI  20H
+send:   MOV  B,A
+wait:   IN   10H        ; wait for the transmitter: TDRE is bit 1
+        ANI  2
+        JZ   wait
+        MOV  A,B
+        OUT  11H
         JMP  loop
-
-copy:   MOV  B,A            ; subroutine
-        RET
-
-count:  DB   0              ; RAM variable
 `;
-const SAMPLE = `; Sample program: counts on output port 01H
-; and keeps a copy of the count at 0100H.
-31 00 10   ; 0000  LXI SP,1000H
-3E 00      ; 0003  MVI A,00H
-D3 01      ; 0005  loop: OUT 01H
-3C         ; 0007  INR A
-32 00 01   ; 0008  STA 0100H
-CD 11 00   ; 000B  CALL 0011H
-C3 05 00   ; 000E  JMP loop
-47         ; 0011  sub: MOV B,A
-C9         ; 0012  RET
+const SAMPLE = `; Echo through the 2SIO's port 0 (the Assembly tab has the source)
+3E 03 D3 10 3E 15 D3 10
+DB 10 0F D2 08 00 DB 11
+FE 61 DA 1C 00 FE 7B D2
+1C 00 D6 20 47 DB 10 E6
+02 CA 1D 00 78 D3 11 C3
+08 00
 `;
 
 // ---------- system ----------
-const mem = new Uint8Array(65536);
-let memSize = 4096, mirror = false;
-const portIn = new Map();
-let inDefault = 0xFF;
+const alt = new Altair(), fp = new FrontPanel(alt);
+const mem = alt.mem.ram;
+let memSize = alt.mem.top, mirror = false;
 const portOut = new Map();
 const ioLog = [];
 let lastWrites = new Set();
 
+// bus.read is the CPU's (it takes the front panel's jammed bytes); the page's views use bus.peek
 const bus = {
-  read(a) { if (a < memSize) return mem[a]; return mirror ? mem[a % memSize] : 0xFF; },
-  write(a, v) { disDirty = true; if (a < memSize) mem[a] = v; else if (mirror) mem[a % memSize] = v; },
-  input(p) { const lo = p & 0xFF; const v = portIn.has(lo) ? portIn.get(lo) : inDefault; ioLog.push({ dir: 'IN', p: lo, v, t: tTotal }); trimLog(); return v; },
-  output(p, v) { portOut.set(p & 0xFF, v); ioLog.push({ dir: 'OUT', p: p & 0xFF, v, t: tTotal }); trimLog(); }
+  read(a) { return alt.read(a); },
+  peek(a) { return alt.peek(a & 0xFFFF); },
+  write(a, v) { disDirty = true; alt.write(a, v); },
+  input(p) { const lo = p & 0xFF; const v = alt.input(lo); if (lo !== 0x10 && lo !== 0x12) { ioLog.push({ dir: 'IN', p: lo, v, t: tTotal }); trimLog(); } return v; },
+  output(p, v) { portOut.set(p & 0xFF, v); alt.output(p & 0xFF, v); ioLog.push({ dir: 'OUT', p: p & 0xFF, v, t: tTotal }); trimLog(); }
 };
 function trimLog() { if (ioLog.length > 60) ioLog.splice(0, ioLog.length - 60); }
 const cpu = new I8080(bus);
+alt.now = () => cpu.cycles;
 
 // ---------- pin faults on the processor's bus pins ----------
 // With no other chips on this bench, each pin is a line of its own: a fault is the pin disconnected (it floats high:
@@ -610,8 +674,9 @@ const PIN_DEFAULT = { int: 0, hold: 0, ready: 1, reset: 0 };   // all four 8080 
 const pins = Object.assign({}, PIN_DEFAULT), pinsU = Object.assign({}, PIN_DEFAULT);   // pins: what the CPU sees; pinsU: what you set
 function syncPins() {
   for (const k in pins) { const n = k.toUpperCase(); pins[k] = n in pinF ? pinLv(n) : pinsU[k]; }
-  cpu.intLine = pins.int === 1;
+  syncInt();
 }
+function syncInt() { cpu.intLine = pins.int === 1 || alt.irq(); }
 let clk = 1;
 const PINS = [
   [1,'A10','o'],[2,'GND','g'],[3,'D4','b'],[4,'D5','b'],[5,'D6','b'],[6,'D7','b'],[7,'D3','b'],[8,'D2','b'],[9,'D1','b'],[10,'D0','b'],
@@ -709,7 +774,7 @@ function expand(cycles) {
     const rd = READS.has(c.k);
     T.push(S(c, { t: 'T1', a: c.a, sync: 1, d: c.st, stat: true, first: true }));
     if (c.k === 'HA') { T.push(S(c, { t: 'T2', a: c.a })); T.push(S(c, { t: 'TWH', a: 'z', wait: 1 })); lastA = c.a; continue; }
-    T.push(S(c, { t: 'T2', a: c.a, dbin: rd ? 1 : 0, d: rd ? null : c.d, ws: true, rd }));
+    T.push(S(c, { t: 'T2', a: c.a, dbin: rd ? 1 : 0, d: c.d, ws: true, rd }));
     T.push(S(c, { t: 'T3', a: c.a, dbin: rd ? 1 : 0, wr: rd ? 1 : 0, d: c.d }));
     for (let i = 4; i <= c.t; i++) T.push(S(c, { t: 'T' + i, a: c.a }));
     lastA = c.a;
@@ -730,7 +795,7 @@ function describe(cyc, pc, text) {
 function beginInstruction() {
   pre = cpu.snapshot();
   const pc = cpu.pc;
-  const text = cpu.halted ? null : disasm(bus.read, pc).text;
+  const text = cpu.halted ? null : alt.jam.length ? (alt.jam[0] === 0xC3 ? `Front panel EXAMINE: JMP ${h4(alt.jam[1] | alt.jam[2] << 8)}h jammed onto the data bus` : 'Front panel EXAMINE NEXT: NOP jammed onto the data bus') : disasm(bus.peek, pc).text;
   memBefore = memWatches.size ? memVals() : null;
   const cyc = cpu.step();
   timeline = cyc.length ? expand(cyc) : [HALT_T]; ti = 0; lastTimeline = timeline;
@@ -738,26 +803,53 @@ function beginInstruction() {
   curInstr = { pc, text: cyc.length ? describe(cyc, pc, text) : 'Halt state: waiting for INT or RESET', tlen: timeline.length, halt: !cyc.length };
 }
 // one clock: returns 'mid' | 'done' | 'wait' | 'hold' | 'reset' | 'noclock'
-function tick() { const r = tick0(); if (pinWatches.size || busWatches.size) pinCheck(); return r; }
+// PRDY (the front panel) and XRDY (the READY pin you can click) both have to be high
+function readyNow() { return pins.ready === 1 && fp.cycleReady; }
+// the front panel holds the CPU in the wait state of an instruction fetch: shown without running the instruction,
+// so that EXAMINE can jam a JMP or a NOP into it and DEPOSIT changes memory before it is read
+let fpAtStop = false;
+function fpStopT() {
+  const intNow = cpu.intLine && cpu.inte && !cpu.eiDelay;
+  if (intNow) return Object.assign({}, BASE, { k: 'IA', t: 'TW', a: cpu.pc, d: cpu.intVector, st: cpu.halted ? 0x2B : 0x23, dbin: 1, wait: 1, waitIns: true, mc: 1, fpStop: true });
+  return Object.assign({}, BASE, { k: 'M1', t: 'TW', a: cpu.pc, d: alt.jam.length ? alt.jam[0] : bus.peek(cpu.pc), st: 0xA2, dbin: 1, wait: 1, waitIns: true, mc: 1, fpStop: true });
+}
+function tick() { const r = tick0(); ledAccT(curT, 1); if (pinWatches.size || busWatches.size) pinCheck(); return r; }
 function tick0() {
+  if (!fp.power) return 'off';
   if (clockFault()) return 'noclock';                                          // no clock: nothing moves
   tTotal++;
+  if (fp.resetPulse) { fp.resetPulse = false; cpu.reset(); alt.jam.length = 0; timeline = null; pre = null; waitT = null; lastTimeline = null; curInstr = null; fpAtStop = false; }
   if (pins.reset === 1) {
-    cpu.reset(); cpu.intLine = pins.int === 1;
+    cpu.reset(); syncInt();
     timeline = null; pre = null; waitT = null; curT = RESET_T; busReleased = false; inReset = true;
     lastTimeline = null; curInstr = null;
     return 'reset';
   }
   if (inReset) { inReset = false; }
   if (waitT) {
-    if (pins.ready === 0) { curT = Object.assign({}, waitT, { t: 'TW', waitIns: true, wait: 1, first: false, d: waitT.rd ? null : waitT.d }); return 'wait'; }
+    if (!readyNow()) { curT = Object.assign({}, waitT, { t: 'TW', waitIns: true, wait: 1, first: false }); return 'wait'; }
     waitT = null;
   }
   const atBoundary = !timeline || ti >= timeline.length;
   const atMC = atBoundary || timeline[ti].first;
   if (atMC && pins.hold === 1) { busReleased = true; curT = BUSREL_T; return 'hold'; }
   busReleased = false;
-  if (atBoundary) beginInstruction();
+  if (atMC) fp.cycleStart(atBoundary);
+  if (atBoundary) {
+    syncInt();
+    const intNow = cpu.intLine && cpu.inte && !cpu.eiDelay;
+    if (!fp.cycleReady && (!cpu.halted || intNow) && pins.ready === 1) {   // PRDY low as the fetch starts: stopped (SYNC with M1)
+      if (!fpAtStop) { fpAtStop = true; fp.stopAtM1 = false; alt.jam.length = 0; if (fp.pendingDeposit) { fp.pendingDeposit = false; fpDeposit(cpu.pc); } }
+      curT = fpStopT(); return 'wait';
+    }
+    if (fpAtStop) {                                                          // released: the fetch carries on from T3
+      fpAtStop = false; beginInstruction(); ti = Math.min(2, timeline.length - 1);
+      curT = timeline[ti]; ti++;
+      if (ti >= timeline.length) { if (!curInstr.halt) instrCount++; pre = null; return 'done'; }
+      return 'mid';
+    }
+    beginInstruction();
+  }
   const T = timeline[ti];
   curT = T; ti++;
   if (T.ws) waitT = T;
@@ -767,7 +859,7 @@ function tick0() {
 function midInstruction() { return timeline && ti < timeline.length; }
 
 // ---------- controls ----------
-let running = false, runRate = 'max', lastFrame = 0, acc = 0;
+let running = false, runRate = 'real', lastFrame = 0, acc = 0;
 function setStatus(text, warn, run) {
   const el = $('status'); el.textContent = text;
   el.className = 'status' + (warn ? ' warn' : run ? ' run' : '');
@@ -782,12 +874,16 @@ function describeInputs() {
   if (clockFault()) return setStatus('No clock: a clock phase has a fault, so the CPU stands still', true);
   if (pins.reset === 1) return setStatus('Held in reset (RESET high)', true);
   if (busReleased) return setStatus('Bus released to another device (HOLD high, HLDA high)', true);
+  if (!fp.power) return setStatus('Power is off: flip POWER on the front panel', true);
+  if ((fpAtStop || waitT) && fp.stopped() && pins.ready === 1) return setStatus(running ? 'Clock running; the front panel has the CPU stopped (PRDY low, WAIT lit)' : 'Stopped by the front panel (PRDY low): WAIT is lit; press Run (R) so the clock runs', false, running);
   if (waitT && pins.ready === 0) return setStatus('Wait state: READY is low', true);
   if (running) return setStatus('Running', false, true);
   if (cpu.halted) return setStatus(haltMsg(), !cpu.inte);
   setStatus('Ready');
 }
 function stalledMsg(r) {
+  if (r === 'off') return setStatus('Power is off: flip POWER on the front panel', true);
+  if (r === 'wait' && fp.stopped() && pins.ready === 1) return setStatus(running ? 'Clock running; the front panel has the CPU stopped (PRDY low, WAIT lit)' : 'Stopped by the front panel (PRDY low): WAIT is lit', false, running);
   if (r === 'noclock') setStatus('No clock: a clock phase has a fault, so the CPU stands still', true);
   else if (r === 'reset') setStatus('Held in reset (RESET high)', true);
   else if (r === 'hold') setStatus('Bus released to another device (HOLD high, HLDA high)', true);
@@ -820,7 +916,7 @@ function startRun() {
   running = true; $('btnRun').innerHTML = 'Pause<kbd>R</kbd>'; skipBp = true;
   lastFrame = performance.now(); acc = 0;
   setStatus('Running', false, true);
-  requestAnimationFrame(frame);
+  { const g = ++runGen; requestAnimationFrame(t => frame(t, g)); }
 }
 function stopRun(msg, warn) {
   running = false; $('btnRun').innerHTML = 'Run<kbd>R</kbd>';
@@ -833,10 +929,11 @@ function checkBoundary() {
   skipBp = false;
   return false;
 }
-function frame(now) {
-  if (!running) return;
+let runGen = 0;   // a restarted run must not leave the old loop going alongside the new one
+function frame(now, gen) {
+  if (!running || gen !== runGen) return;
   const dt = Math.min(100, now - lastFrame); lastFrame = now;
-  if (runRate !== 'max') {
+  if (runRate !== 'max' && runRate !== 'real') {
     acc += dt * (+runRate) / 1000;
     let n = Math.floor(acc); acc -= n;
     let stall = null;
@@ -849,27 +946,30 @@ function frame(now) {
     if (stall) stalledMsg(stall); else setStatus('Running at ' + $('speed').selectedOptions[0].textContent.replace('Clock ', ''), false, true);
     clk = clk ? 0 : 1;
     render();
-    requestAnimationFrame(frame);
+    requestAnimationFrame(t => frame(t, gen));
     return;
   }
-  // full speed
+  // full speed, or 2 MHz: a budget of T-states for the time since the last frame
   const t0 = performance.now();
-  let last = null, stall = null;
-  while (performance.now() - t0 < 12) {
+  let last = null, stall = null, budget = runRate === 'real' ? Math.round(dt * ALT.CPU_HZ / 1000) : Infinity;
+  while (performance.now() - t0 < 12 && budget > 0) {
     for (let k = 0; k < 400; k++) {
-      if (pinWatches.size || busWatches.size || pins.ready === 0 || pins.hold === 1 || pins.reset === 1 || midInstruction() || waitT) {
+      if (budget <= 0) break;
+      if (pinWatches.size || busWatches.size || pins.ready === 0 || pins.hold === 1 || pins.reset === 1 || midInstruction() || waitT || !fp.run || fpAtStop || fp.resetPulse || !fp.power) {
+        budget--;
         const r = tick();
         if (pinHit) { watchStop(takePin()); return; }
         if (r === 'done') { const wn = stopCheck(); if (wn != null) { watchStop(wn); return; } if (checkBoundary()) return; }
-        if (r === 'wait' || r === 'hold' || r === 'reset' || r === 'noclock') { stall = r; break; }
+        if (r === 'wait' || r === 'hold' || r === 'reset' || r === 'noclock' || r === 'off') { stall = r; break; }
         continue;
       }
       const pc = cpu.pc;
       const wb = watches.size ? regVals(cpu) : null, mb = memWatches.size ? memVals() : null;
       busReleased = false;
+      if (alt.intJumper) syncInt();
       const cyc = cpu.step();
-      if (!cyc.length) { tTotal++; if (!cpu.inte) { finishFast(last, pc); stopRun(haltMsg()); return; } continue; }   // halt state: one T-state per clock
-      tTotal += cycleT(cyc); instrCount++; last = cyc;
+      if (!cyc.length) { const n = Math.max(1, Math.min(budget, 2000)); tTotal += n; budget -= n; cpu.cycles += n; ledAccT(HALT_T, n); continue; }   // halt state: the clock runs on
+      const ct = cycleT(cyc); tTotal += ct; budget -= ct; instrCount++; last = cyc; ledAccCycles(cyc);
       if (checkBoundary()) { finishFast(last, pc); return; }
       if (wb) { const wn = watchHit(wb); if (wn != null) { finishFast(last, pc); watchStop(wn); return; } }
       if (mb) { const mh = memHit(mb); if (mh) { finishFast(last, pc); watchStop(mh); return; } }
@@ -879,9 +979,12 @@ function frame(now) {
     if (stall) break;
   }
   if (last) finishFast(last, last.pc);
-  if (stall) stalledMsg(stall); else setStatus('Running at full speed', false, true);
+  alt.tick();
+  if (!stall && (fpAtStop || (waitT && !readyNow()))) stall = 'wait';
+  if (!stall && !fp.power) stall = 'off';
+  if (stall) stalledMsg(stall); else setStatus(runRate === 'real' ? 'Clock running at 2 MHz' : 'Clock running at full speed', false, true);
   render();
-  requestAnimationFrame(frame);
+  requestAnimationFrame(t => frame(t, gen));
 }
 function finishFast(cyc, pc) {
   if (!cyc) return;
@@ -891,8 +994,9 @@ function finishFast(cyc, pc) {
   lastWrites = new Set(cyc.filter(c => c.k === 'MW' || c.k === 'SW').map(c => c.a));
   curInstr = { pc, text: cyc[0] && cyc[0].k === 'IA' ? 'Interrupt response' : disasmSafe(pc), tlen: lastTimeline.length };
 }
-function disasmSafe(pc) { try { return disasm(bus.read, pc).text; } catch (e) { return '?'; } }
+function disasmSafe(pc) { try { return disasm(bus.peek, pc).text; } catch (e) { return '?'; } }
 function resetCPU() {
+  const wasRunning = running;
   if (running) stopRun();
   cpu.reset(); cpu.intLine = pins.int === 1;
   timeline = null; pre = null; waitT = null; lastTimeline = null; curInstr = null; lastWrites = new Set();
@@ -900,6 +1004,8 @@ function resetCPU() {
   tTotal = 0; instrCount = 0; pinSync();
   disStart = 0;
   setStatus('CPU reset: PC = 0000h');
+  fpAtStop = false; fp.stopAtM1 = false; alt.jam.length = 0;
+  if (wasRunning) startRun();
   render();
 }
 
@@ -921,6 +1027,7 @@ function pinValue(name) {
   switch (name) {
     case 'SYNC': return T.sync; case 'DBIN': return T.dbin; case 'WR': return T.wr;
     case 'WAIT': return T.wait ? 1 : 0;
+    case 'READY': return readyNow() ? 1 : 0;
     case 'INTE': return inReset ? 0 : regsView().inte;
     case 'HLDA': return busReleased ? 1 : 0;
     default: return pins[name.toLowerCase()];
@@ -1004,7 +1111,7 @@ function renderRegs() {
   }
   for (let b = 0; b < 8; b++) $('flag_' + b).classList.toggle('on', !!(((s.f & 0xD5) | 2) & (1 << b)));
   $('inte').textContent = s.inte;
-  $('cpuState').textContent = inReset ? 'reset' : busReleased ? 'hold (bus released)' : (waitT && pins.ready === 0) ? 'wait' : s.halted ? 'halted' : 'running';
+  $('cpuState').textContent = !fp.power ? 'power off' : inReset ? 'reset' : busReleased ? 'hold (bus released)' : (fpAtStop || waitT) && !readyNow() ? 'wait' : s.halted ? 'halted' : 'running';
   $('regNote').textContent = midInstruction() ? 'values before the current instruction' : '';
 }
 function snapshotPrevRegs() { const s = regsView(); prevRegs = {}; hitReg = null; dbgHit = null; for (const [name, get] of REGDEF) prevRegs[name] = get(s); }
@@ -1046,7 +1153,7 @@ function renderMem(focus) {
   if (memPending !== null) { view.scrollTop = (memPending >> 4) * MEM_ROW; memPending = null; }
   else if (focus && $('memFollow').checked) ensureVisible(view, s.pc >> 4, MEM_ROW);
   const pcSet = new Set();
-  const d = disasm(bus.read, s.pc); for (let i = 0; i < d.len; i++) pcSet.add((s.pc + i) & 0xFFFF);
+  const d = disasm(bus.peek, s.pc); for (let i = 0; i < d.len; i++) pcSet.add((s.pc + i) & 0xFFFF);
   const first = Math.max(0, Math.floor(view.scrollTop / MEM_ROW) - 1);
   const last = Math.min(4096, first + Math.ceil(view.clientHeight / MEM_ROW) + 3);
   let html = '';
@@ -1057,7 +1164,7 @@ function renderMem(focus) {
     for (let c = 0; c < 16; c++) {
       const a = (base + c) & 0xFFFF;
       const mapped = a < memSize || mirror;
-      const v = bus.read(a);
+      const v = bus.peek(a);
       const cls = ['b', c === 8 ? 'gap' : '', !mapped ? 'un' : '', pcSet.has(a) ? 'pc' : '', lastWrites.has(a) ? 'wr' : '', memWatches.has(a) ? 'mw' : '', a === s.sp ? 'sp' : ''].join(' ');
       html += `<td class="${cls}" data-a="${a}">${mapped ? h2(v) : '··'}</td>`;
       asc += mapped ? (v >= 32 && v < 127 ? String.fromCharCode(v) : '.') : ' ';
@@ -1068,21 +1175,21 @@ function renderMem(focus) {
   if (document.activeElement !== $('memFrom')) $('memFrom').value = h4(Math.floor(view.scrollTop / MEM_ROW) * 16);
   $('memInfo').textContent = (memSize / 1024) + ' KB installed';
 }
+const WORDS = ['7 bits, even parity, 2 stop', '7 bits, odd parity, 2 stop', '7 bits, even parity, 1 stop', '7 bits, odd parity, 1 stop', '8 bits, 2 stop', '8 bits, 1 stop', '8 bits, even parity, 1 stop', '8 bits, odd parity, 1 stop'];
 function renderIO() {
-  const lat = $('latches');
-  if (!portOut.size) lat.innerHTML = '<div class="empty">No OUT instructions yet.</div>';
-  else lat.innerHTML = [...portOut.entries()].sort((a, b) => a[0] - b[0]).map(([p, v]) => {
-    let leds = ''; for (let b = 7; b >= 0; b--) leds += `<span class="led${(v >> b) & 1 ? ' on' : ''}" title="bit ${b}"></span>`;
-    return `<div class="latch"><span>Port ${h2(p)}h</span><span class="leds">${leds}</span><span>${h2(v)}h  ${v.toString(2).padStart(8, '0')}b</span></div>`;
+  const t = cpu.cycles;
+  $('sio2').innerHTML = alt.sio.map((s, i) => {
+    const st = s.status(t), cr = s.cr;
+    const ctl = s.inReset ? 'master reset (11 in bits 1–0)' : `÷${s.div()}, ${WORDS[cr >> 2 & 7]}${cr & 0x80 ? ', receive interrupt' : ''}${(cr & 0x60) === 0x20 ? ', transmit interrupt' : ''}`;
+    const bits = ['RDRF', 'TDRE', 'DCD', 'CTS', 'FE', 'OVRN', 'PE', 'IRQ'].filter((n, b) => st >> b & 1).join(' ') || '–';
+    return `<dt>Port ${i} (${h2(0x10 + 2 * i)}h, ${h2(0x11 + 2 * i)}h)</dt><dd>${i === 0 ? 'terminal' : 'not connected'} · ${s.baud} baud jumper</dd><dt>Control</dt><dd>${h2(cr)}h ${esc(ctl)}</dd><dt>Status</dt><dd>${h2(st)}h ${bits}${s.rxQ.length ? ` · ${s.rxQ.length.toLocaleString('en-AU')} waiting to be received` : ''}</dd>`;
   }).join('');
-  $('iolog').innerHTML = ioLog.slice(-14).reverse().map(e => `<div>${e.dir === 'OUT' ? 'OUT' : 'IN '} port <b>${h2(e.p & 0xFF)}h</b> ${e.dir === 'OUT' ? '←' : '→'} <b>${h2(e.v)}h</b>  <span>(T ${e.t})</span></div>`).join('') || '';
-  const pl = [...portIn.entries()].sort((a, b) => a[0] - b[0]).map(([p, v]) => `${h2(p)}h→${h2(v)}h`).join('  ');
-  $('portList').textContent = pl ? 'Input ports: ' + pl + '  (click Set with an empty value to remove)' : '';
+  $('iolog').innerHTML = ioLog.slice(-14).reverse().map(e => `<div>${e.dir === 'OUT' ? 'OUT' : 'IN '} port <b>${h2(e.p & 0xFF)}h</b> ${e.dir === 'OUT' ? '←' : '→'} <b>${h2(e.v)}h</b>  <span>(T ${e.t})</span></div>`).join('') || '<div class="empty">No input or output yet (status reads are not logged).</div>';
 }
 function render() {
   const pcNow = regsView().pc, focus = pcNow !== lastFocusPc || tTotal !== lastFocusT;
   lastFocusPc = pcNow; lastFocusT = tTotal;
-  renderPins(); renderRegs(); renderStops(); renderDebug(); bmpDraw(); renderTiming(); renderDis(focus); renderMem(focus); renderIO();
+  renderPins(); renderRegs(); renderStops(); renderDebug(); bmpDraw(); renderTiming(); renderDis(focus); renderMem(focus); renderIO(); renderPanel(); renderTerm();
   $('cntPC').textContent = h4(pcNow) + 'h';
   $('cntT').textContent = tTotal.toLocaleString('en-AU');
   $('cntI').textContent = instrCount.toLocaleString('en-AU');
@@ -1091,7 +1198,7 @@ function render() {
 
 // ---------- scrolling memory and disassembly views ----------
 const MEM_ROW = 20, DIS_ROW = 22;
-const peekB = a => bus.read(a & 0xFFFF);
+const peekB = a => bus.peek(a & 0xFFFF);
 const MAPPED = a => a < memSize || mirror;
 let disLines = [], disDirty = true, disBuiltAt = 0, lastFocusPc = -1, lastFocusT = -1, memPending = null;
 // linear disassembly of all mapped memory, re-aligned so the PC always starts a line
@@ -1384,7 +1491,7 @@ function importFile(file) {
 }
 
 // ---------- events ----------
-function hexField(id, fn) { $(id).addEventListener('change', () => { const v = parseInt($(id).value, 16); if (!isNaN(v)) fn(v & 0xFF); $(id).value = h2(id === 'intVec' ? cpu.intVector : inDefault); render(); }); }
+function hexField(id, fn) { $(id).addEventListener('change', () => { const v = parseInt($(id).value, 16); if (!isNaN(v)) fn(v & 0xFF); $(id).value = h2(cpu.intVector); render(); }); }
 function bind() {
   $('btnReset').onclick = resetCPU;
   $('btnClock').onclick = pulseClock;
@@ -1406,16 +1513,7 @@ function bind() {
   $('hexIn').addEventListener('input', () => { hexFromAsm = null; });
   $('modeAsm').onclick = () => setMode('asm');
   $('modeHex').onclick = () => setMode('hex');
-  $('memSize').onchange = () => { memSize = +$('memSize').value; disDirty = true; render(); };
-  $('unmapped').onchange = () => { mirror = $('unmapped').value === 'mirror'; disDirty = true; render(); };
   hexField('intVec', v => { cpu.intVector = v; });
-  hexField('inDefault', v => { inDefault = v; });
-  $('btnPort').onclick = () => {
-    const p = parseInt($('portNo').value, 16), v = parseInt($('portVal').value, 16);
-    if (isNaN(p)) return;
-    if (isNaN(v)) portIn.delete(p & 0xFF); else portIn.set(p & 0xFF, v & 0xFF);
-    render();
-  };
   let scrollRaf = 0;
   const onScroll = fn => () => { if (scrollRaf) return; scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; fn(); }); };
   $('disView').addEventListener('scroll', onScroll(() => renderDis(false)));
@@ -1432,7 +1530,7 @@ function bind() {
   $('mem').addEventListener('click', e => {
     const td = e.target.closest('td.b'); if (!td || td.classList.contains('un') || td.querySelector('input')) return;
     const a = +td.dataset.a;
-    const inp = document.createElement('input'); inp.value = h2(bus.read(a)); inp.maxLength = 2; inp.setAttribute('aria-label', 'Byte at ' + h4(a) + 'h');
+    const inp = document.createElement('input'); inp.value = h2(bus.peek(a)); inp.maxLength = 2; inp.setAttribute('aria-label', 'Byte at ' + h4(a) + 'h');
     td.textContent = ''; td.appendChild(inp); inp.focus(); inp.select();
     let done = false;
     const commit = save => { if (done) return; done = true; const v = parseInt(inp.value, 16); if (save && !isNaN(v)) bus.write(a, v & 0xFF); disDirty = true; render(); };
@@ -1713,10 +1811,10 @@ function masterReset() {
   if (running) stopRun();
   $('dbgClear').onclick();
   Object.assign(pinsU, PIN_DEFAULT); syncPins();
-  mem.fill(0);
+  mem.fill(0); alt.mem.prot.fill(0);
   resetCPU();
   if (typeof disDirty !== 'undefined') disDirty = true;
-  setStatus('Master reset: ROM and RAM (all 64K) cleared; all breakpoints and stops removed; input pins released');
+  setStatus('Master reset: memory cleared and unprotected; all breakpoints and stops removed; input pins released');
   render();
 }
 let masterArm = null;
@@ -1737,16 +1835,215 @@ for (const sec of document.querySelectorAll('.side .panel')) {
   sec.addEventListener('click', () => { if (sec.classList.contains('collapsed')) toggle(); });
 }
 
+// ---------- Altair 8800: front panel, terminal, configuration ----------
+// LED brightness: each light's share of the T-states since the last screen update, as the eye averages a real panel
+const LED = { a: new Float64Array(16), d: new Float64Array(8), s: new Float64Array(8), wait: 0, hlda: 0, n: 0 };
+let ledSt = 0xA2;
+function ledAdd(a, d, st, wait, hlda, w) {
+  LED.n += w;
+  if (typeof a === 'number') for (let b = 0; b < 16; b++) if (a >> b & 1) LED.a[b] += w;
+  for (let b = 0; b < 8; b++) { if (d >> b & 1) LED.d[b] += w; if (st >> b & 1) LED.s[b] += w; }
+  if (wait) LED.wait += w; if (hlda) LED.hlda += w;
+}
+// the data lights show the DI bus: what memory or a port drives during a read; the CPU board's pull-ups make it FFh otherwise
+const diOf = T => (READS.has(T.k) && T.t !== 'T1' && T.d !== null && T.d !== undefined) ? T.d : 0xFF;
+function ledAccT(T, w) { if (!T || T.reset) return; if (T.st !== null && T.st !== undefined) ledSt = T.st; ledAdd(T.a, diOf(T), ledSt, T.wait, T.rel, w); }
+function ledAccCycles(cyc) {
+  for (const c of cyc) {
+    if (c.k === 'ID') { ledAdd(c.a, 0xFF, ledSt, 0, 0, c.t); continue; }
+    ledSt = c.st;
+    ledAdd(c.a, 0xFF, c.st, 0, 0, 1);                                            // T1: status on the bus, DI pulled up
+    ledAdd(c.a, READS.has(c.k) ? c.d : 0xFF, c.st, 0, 0, c.t - 1);
+  }
+}
+const AP = { leds: {}, sw: [], ctl: {} };
+const APS = ['INTE', 'PROT', 'MEMR', 'INP', 'M1', 'OUT', 'HLTA', 'STACK', 'WO', 'INT'];
+function apLed(label, key, title) { AP.leds[key] = null; return `<div class="ap-cell" title="${title || label}"><span class="lb">${label}</span><span class="ap-led" data-led="${key}"><i></i></span></div>`; }
+function apGroups(n, total, fn, prefix) {      // octal grouping from the most significant bit: 1 or 2, then threes
+  let html = '', b = total - 1, first = total % 3 || 3, band = false;
+  const take = k => { let g = ''; for (let i = 0; i < k; i++, b--) g += fn(b); html += `<div class="ap-grp${band ? ' band' : ''}">${g}</div>`; band = !band; };
+  take(first); while (b >= 0) take(3);
+  return html;
+}
+function buildPanel() {
+  const STT = { INTE: 'INTE: interrupts enabled (the CPU’s INTE pin)', PROT: 'PROT: the memory board the address bus points at is write protected', MEMR: 'MEMR: memory read', INP: 'INP: input', M1: 'M1: first machine cycle of an instruction', OUT: 'OUT: output', HLTA: 'HLTA: halt acknowledge', STACK: 'STACK: the address is the stack pointer', WO: 'WO: the /WO status bit as latched: lit when the cycle does NOT write (MEMR M1 WO is the stopped fetch)', INT: 'INT: interrupt acknowledge (INTA)' };
+  $('apRowA').innerHTML = `<div class="ap-grp">${APS.map(n => apLed(n, 'st' + n, STT[n])).join('')}</div><div class="ap-sp" style="flex:1"></div>` + apGroups(0, 8, b => apLed('D' + b, 'd' + b), 'D');
+  $('apRowB').innerHTML = `<div class="ap-grp">${apLed('WAIT', 'wait', 'WAIT: the CPU is in a wait or halt state')}${apLed('HLDA', 'hlda', 'HLDA: the buses are released to another device')}</div><div class="ap-sp" style="flex:1"></div>` + apGroups(0, 16, b => apLed('A' + b, 'a' + b), 'A');
+  $('apRowC').innerHTML = `<div style="flex:1"></div><div style="display:flex"><div class="ap-rule" style="width:${8 * 40 + 3 * 12}px">SENSE SWITCHES</div><div class="ap-rule" style="width:${8 * 40 + 3 * 12}px">DATA</div></div>`;
+  $('apRowD').innerHTML = `<div style="flex:1"></div>` + apGroups(0, 16, b => `<div class="ap-cell"><button class="ap-sw" type="button" data-sw="${b}" data-pos="down" aria-label="Switch A${b}" title="A${b}${b >= 8 ? ' (sense switch ' + (b - 8) + ')' : ''}: click to flip"><span class="lev"></span></button><span class="lb">${b}</span></div>`, 'S');
+  const CTL = [['POWER', 'OFF', 'ON', 'power'], ['STOP', 'RUN', null, 'run'], ['SINGLE STEP', '', null, 'ss'], ['EXAMINE', 'EXAMINE NEXT', null, 'ex'], ['DEPOSIT', 'DEPOSIT NEXT', null, 'dep'], ['RESET', 'CLR', null, 'rst'], ['PROTECT', 'UNPROTECT', null, 'prot'], ['AUX', 'AUX', null, 'aux1'], ['AUX', 'AUX', null, 'aux2']];
+  $('apRowE').innerHTML = CTL.map(([up, down, on, key]) => key === 'power'
+    ? `<div class="ap-ctl"><span class="lb">ON</span><button class="ap-sw" type="button" data-ctl="power" data-pos="up" aria-label="POWER" title="POWER: off and on (memory is lost)"><span class="lev"></span></button><span class="lb bot">OFF</span></div>`
+    : `<div class="ap-ctl"><span class="lb">${up}</span><button class="ap-sw" type="button" data-ctl="${key}" data-pos="mid" aria-label="${up}${down ? ' / ' + down : ''}" title="${up}${down ? ' (click the upper half) / ' + down + ' (lower half)' : ' (click to press)'}"><span class="lev"></span></button><span class="lb bot">${down}</span></div>`).join('');
+  for (const el of document.querySelectorAll('#altPanel [data-led]')) AP.leds[el.dataset.led] = el.firstElementChild;
+  $('apRowD').addEventListener('click', e => { const b = e.target.closest('[data-sw]'); if (!b) return; alt.switches ^= 1 << +b.dataset.sw; renderPanel(true); });
+  $('apRowE').addEventListener('click', e => {
+    const b = e.target.closest('[data-ctl]'); if (!b) return;
+    const r = b.getBoundingClientRect(), up = (e.clientY || r.top) < r.top + r.height / 2 || (e.detail === 0 && !e.shiftKey);
+    fpSwitch(b.dataset.ctl, up, b);
+  });
+  $('apRowE').addEventListener('keydown', e => { const b = e.target.closest('[data-ctl]'); if (!b) return; if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); fpSwitch(b.dataset.ctl, e.key === 'ArrowUp', b); } });
+}
+function flick(btn, up) { if (btn.dataset.ctl === 'power') return; btn.dataset.pos = up ? 'up' : 'down'; clearTimeout(btn._t); btn._t = setTimeout(() => { btn.dataset.pos = 'mid'; }, 220); }
+function apNote(t) { $('apNote').textContent = t; }
+// the address on the bus, for PROTECT/UNPROTECT and DEPOSIT: the fetch the panel stopped on
+const busAddr = () => (typeof curT.a === 'number' ? curT.a : cpu.pc);
+function fpDeposit(at) {
+  const a = at !== undefined ? at : busAddr(), v = alt.switches & 0xFF, ok = alt.mem.write(a, v); disDirty = true;
+  apNote(ok ? `DEPOSIT: ${h2(v)}h stored at ${h4(a)}h` : alt.mem.protectedAt(a) ? `DEPOSIT: ${h4(a)}h is on a protected board, nothing stored` : `DEPOSIT: no memory at ${h4(a)}h`);
+  if (fpAtStop) curT = fpStopT();
+}
+function fpSwitch(key, up, btn) {
+  if (key === 'power') { fpPower(!fp.power); btn.dataset.pos = fp.power ? 'up' : 'down'; render(); return; }
+  flick(btn, up);
+  if (!fp.power) return;
+  const stoppedAtFetch = fp.stopped() && fpAtStop;
+  if (key === 'rst') {
+    if (up) { fp.resetPulse = true; apNote('RESET: PC and INTE cleared' + (fp.stopped() ? '; stopped at 0000h' : '')); }
+    else apNote('CLR: an external clear pulse on the bus (the 2SIO does not use it)');
+  } else if (!fp.stopped() && key !== 'run') { apNote('The panel switches work only while the machine is stopped (STOP)'); return; }
+  else if (key === 'run') {
+    if (up) { if (fp.run) fp.stopAtM1 = true; fp.run = false; apNote('STOP: the CPU stops on its next instruction fetch'); }
+    else { fp.run = true; fp.cycleReady = true; apNote('RUN'); }
+  } else if (key === 'ss') {
+    if (fpAtStop) fp.grant = 1; else fp.cycleReady = true;
+    apNote('SINGLE STEP: one machine cycle');
+  } else if (key === 'ex') {
+    if (!stoppedAtFetch) { apNote('EXAMINE needs the CPU stopped on an instruction fetch (M1 lit): single-step until it is'); return; }
+    if (up) { const s = alt.switches; alt.jam = [0xC3, s & 0xFF, s >> 8 & 0xFF]; fp.grant = 3; apNote(`EXAMINE: JMP ${h4(s)}h jammed onto the data bus`); }
+    else { alt.jam = [0x00]; fp.grant = 1; apNote('EXAMINE NEXT: NOP jammed onto the data bus'); }
+    curT = fpStopT();
+  } else if (key === 'dep') {
+    if (!stoppedAtFetch) { apNote('DEPOSIT needs the CPU stopped on an instruction fetch (M1 lit)'); return; }
+    if (up) fpDeposit();
+    else { alt.jam = [0x00]; fp.grant = 1; fp.pendingDeposit = true; apNote('DEPOSIT NEXT: EXAMINE NEXT, then DEPOSIT'); curT = fpStopT(); }
+  } else if (key === 'prot') {
+    const a = busAddr();
+    if (!alt.mem.canProtect()) apNote('These memory boards have no protect circuit');
+    else if (!alt.mem.setProtect(a, up)) apNote(`No memory board at ${h4(a)}h`);
+    else apNote(`${up ? 'PROTECT' : 'UNPROTECT'}: board ${alt.mem.board(a)} (${h4(alt.mem.board(a) * alt.mem.boardSize)}h–${h4((alt.mem.board(a) + 1) * alt.mem.boardSize - 1)}h)`);
+  } else apNote('AUX: not connected');
+  if (!running) apNote($('apNote').textContent + ' · the clock is paused: press Run (R) or Clock (C) for the CPU to act');
+  render();
+}
+function fpPower(on) {
+  if (on === fp.power) return;
+  fp.power = on;
+  if (on) {   // static RAM comes up holding random values; the panel comes up stopped after a reset
+    for (let a = 0; a < alt.mem.top; a++) mem[a] = Math.random() * 256 | 0;
+    alt.mem.prot.fill(0); alt.sio.forEach(s => { s.reset(); s.rxQ.length = 0; }); alt.jam.length = 0;
+    cpu.a = Math.random() * 256 | 0; cpu.bc = Math.random() * 65536 | 0; cpu.de = Math.random() * 65536 | 0; cpu.hl = Math.random() * 65536 | 0; cpu.sp = Math.random() * 65536 | 0;
+    fp.run = false; fp.grant = 0; fp.cycleReady = false; fp.resetPulse = true; fpAtStop = false; disDirty = true;
+    timeline = null; waitT = null; pre = null;
+    apNote('POWER on: memory holds random values; STOP and RESET as on the real machine');
+  } else { apNote('POWER off'); tapeStop(); }
+  describeInputs();
+}
+function renderPanel(force) {
+  const off = !fp.power;
+  $('altPanel').classList.toggle('ap-off', off);
+  const n = LED.n, T = curT;
+  const inst = (key, v) => { const el = AP.leds[key]; if (el) el.style.opacity = off ? 0 : v; };
+  if (n > 0) {
+    const pv = x => Math.sqrt(x / n);   // the eye sees a dim duty cycle brighter than it is
+    for (let b = 0; b < 16; b++) inst('a' + b, pv(LED.a[b]));
+    for (let b = 0; b < 8; b++) inst('d' + b, pv(LED.d[b]));
+    APS.slice(2).forEach((name, i) => inst('st' + name, pv(LED.s[7 - i])));
+    inst('wait', pv(LED.wait)); inst('hlda', pv(LED.hlda));
+  } else {
+    const a = typeof T.a === 'number' ? T.a : 0, d = diOf(T), st = T.st !== null && T.st !== undefined ? T.st : ledSt;
+    for (let b = 0; b < 16; b++) inst('a' + b, a >> b & 1);
+    for (let b = 0; b < 8; b++) inst('d' + b, d >> b & 1);
+    APS.slice(2).forEach((name, i) => inst('st' + name, st >> (7 - i) & 1));
+    inst('wait', T.wait ? 1 : 0); inst('hlda', busReleased ? 1 : 0);
+  }
+  inst('stINTE', regsView().inte); inst('stPROT', alt.mem.protectedAt(busAddr()) ? 1 : 0);
+  LED.a.fill(0); LED.d.fill(0); LED.s.fill(0); LED.wait = LED.hlda = LED.n = 0;
+  for (const btn of document.querySelectorAll('#apRowD [data-sw]')) btn.dataset.pos = alt.switches >> +btn.dataset.sw & 1 ? 'up' : 'down';
+  const s = alt.switches;
+  $('apHexA').textContent = typeof T.a === 'number' ? h4(T.a) : '----'; $('apHexD').textContent = h2(diOf(T));
+  $('apHexS').textContent = h4(s); $('apHexSS').textContent = h2(s >> 8); $('apHexSD').textContent = h2(s & 0xFF);
+  // the hex display planned for the clone: shows the bus while WAIT or HLTA is lit, RUN otherwise
+  const st = T.st !== null && T.st !== undefined ? T.st : ledSt, stopped = T.wait || (st & 8);
+  $('apVfd').textContent = off ? '' : stopped && typeof T.a === 'number' ? `A:${h4(T.a)} D:${h2(diOf(T))} ${statusText(st)}`.slice(0, 32) : 'RUN';
+}
+// ---- the terminal: 24 lines of 80 columns on port 0 ----
+const TERM = { rows: [''], col: 0, dirty: true };
+function termPut(v) {
+  v &= 0x7F;
+  const R = TERM.rows;
+  let line = R[R.length - 1];
+  if (v === 13) TERM.col = 0;
+  else if (v === 10) { R.push(''); if (R.length > 500) R.splice(0, R.length - 500); }
+  else if (v === 8) TERM.col = Math.max(0, TERM.col - 1);
+  else if (v === 7 || v === 0 || v === 0x7F) {}
+  else if (v >= 32) {
+    if (TERM.col >= 80) { R.push(''); line = ''; TERM.col = 0; }
+    line = line.padEnd(TERM.col, ' '); line = line.slice(0, TERM.col) + String.fromCharCode(v) + line.slice(TERM.col + 1); R[R.length - 1] = line; TERM.col++;
+  }
+  TERM.dirty = true;
+}
+alt.sio[0].onTx = termPut;
+function renderTerm() {
+  if (!TERM.dirty) return; TERM.dirty = false;
+  const el = $('atTerm'), R = TERM.rows, last = R.length - 1, atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
+  const cur = R[last].padEnd(TERM.col + 1, ' ');
+  el.innerHTML = R.slice(0, last).map(esc).join('\n') + (last ? '\n' : '') + esc(cur.slice(0, TERM.col)) + '<span class="cur">' + esc(cur[TERM.col]) + '</span>' + esc(cur.slice(TERM.col + 1));
+  if (atEnd) el.scrollTop = el.scrollHeight;
+  const q = alt.sio[0].rxQ.length;
+  $('atInfo').textContent = (tapeOn ? `tape: ${q.toLocaleString('en-AU')} bytes still to read` : q ? `${q} characters waiting` : '') + ` · port 0 ${alt.sio[0].baud} baud`;
+  $('atTapeStop').hidden = !tapeOn || !q; if (tapeOn && !q) tapeOn = false;
+}
+function termSend(codes) { alt.sio[0].send(codes); TERM.dirty = true; }
+let tapeOn = false;
+function tapeStop() { if (tapeOn) { alt.sio[0].rxQ.length = 0; tapeOn = false; TERM.dirty = true; } }
+function altInit() {
+  buildPanel();
+  const kind = $('memKind'), count = $('memCount');
+  const fillCount = () => { const k = kind.value, max = k === '16K' ? 4 : 64; count.innerHTML = Array.from({ length: max }, (_, i) => `<option value="${i + 1}">${i + 1} × ${k} = ${(i + 1) * (k === '16K' ? 16 : 1)}K (to ${h4((i + 1) * (k === '16K' ? 0x4000 : 0x400) - 1)}h)</option>`).join(''); };
+  const apply = () => { alt.mem.configure(kind.value, +count.value); memSize = alt.mem.top; disDirty = true; render(); };
+  fillCount(); count.value = '8';
+  kind.onchange = () => { fillCount(); count.value = kind.value === '16K' ? '1' : '8'; apply(); };
+  count.onchange = apply; apply();
+  for (const i of [0, 1]) { const sel = $('baud' + i); sel.innerHTML = ALT.BAUDS.map(b => `<option${b === 9600 ? ' selected' : ''}>${b}</option>`).join(''); sel.onchange = () => { alt.sio[i].baud = +sel.value; render(); }; alt.sio[i].baud = 9600; }
+  $('intJ').onchange = () => { alt.intJumper = $('intJ').checked; syncInt(); render(); };
+  const term = $('atTerm');
+  term.addEventListener('keydown', e => {
+    if (e.ctrlKey && e.key.length === 1 && /[a-z@\[\]\\^_]/i.test(e.key)) { e.preventDefault(); termSend([e.key.toUpperCase().charCodeAt(0) & 0x1F]); return; }
+    if (e.metaKey || e.altKey) return;
+    const map = { Enter: 13, Backspace: 8, Escape: 27, Tab: 9, Delete: 0x7F };
+    let c = map[e.key]; if (c === undefined && e.key.length === 1) c = e.key.charCodeAt(0);
+    if (c === undefined || c > 0x7E && c !== 0x7F) return;
+    if ($('atCaps').checked && c >= 0x61 && c <= 0x7A) c -= 32;
+    e.preventDefault(); e.stopPropagation(); termSend([c]);
+  });
+  term.addEventListener('paste', e => { e.preventDefault(); const t = (e.clipboardData.getData('text') || '').replace(/\r\n?|\n/g, '\r'); termSend([...t].map(ch => { let c = ch.charCodeAt(0) & 0x7F; if ($('atCaps').checked && c >= 0x61 && c <= 0x7A) c -= 32; return c; })); });
+  $('atSend').onclick = () => { const t = $('atPaste').value; if (!t) return; const s = t.replace(/\r\n?|\n/g, '\r') + (/[\r\n]$/.test(t) ? '' : '\r'); termSend([...s].map(ch => { let c = ch.charCodeAt(0) & 0x7F; if ($('atCaps').checked && c >= 0x61 && c <= 0x7A) c -= 32; return c; })); term.focus(); };
+  $('atClear').onclick = () => { TERM.rows = ['']; TERM.col = 0; TERM.dirty = true; renderTerm(); term.focus(); };
+  $('atTape').onclick = () => $('atTapeFile').click();
+  $('atTapeFile').onchange = () => {
+    const f = $('atTapeFile').files[0]; $('atTapeFile').value = ''; if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => { const b = new Uint8Array(rd.result); alt.sio[0].rxQ.length = 0; alt.sio[0].send(b); tapeOn = true; TERM.dirty = true; apNote(`Paper tape: ${f.name}, ${b.length.toLocaleString('en-AU')} bytes, feeding port 0 at ${alt.sio[0].baud} baud as the program reads it`); render(); };
+    rd.readAsArrayBuffer(f);
+  };
+  $('atTapeStop').onclick = () => { tapeStop(); render(); };
+  fp.run = false; fp.resetPulse = false; fpAtStop = false;
+  window.altairDebug = { fp, alt, cpu, tick, LED, get state() { return { fpAtStop, running, runRate, waitT: !!waitT, timeline: timeline && timeline.length, ti, curT, halted: cpu.halted, pc: cpu.pc }; } };
+  if (!running) startRun();
+  render();
+}
+
 // ---------- init ----------
 buildChip(); buildRegs(); bind();
 let savedHex = null, savedAsm = null, savedMode = null;
 try { savedHex = localStorage.getItem('8080bench.hex'); savedAsm = localStorage.getItem('8080bench.asm'); savedMode = localStorage.getItem('8080bench.mode'); const la = localStorage.getItem('8080bench.loadAddr'); if (la && /^[0-9A-F]{4}$/.test(la)) $('loadAddr').value = la; } catch (e) {}
 $('hexIn').value = savedHex || SAMPLE;
 $('asmIn').value = savedAsm || SAMPLE_ASM;
-portIn.set(0x02, 0x5A);
 setMode(savedMode === 'hex' ? 'hex' : 'asm');
 loadProgram();
-if ($('loadMsg').classList.contains('ok')) $('loadMsg').textContent += ' Press Step instruction to begin.';
+if ($('loadMsg').classList.contains('ok')) $('loadMsg').textContent += ' The front panel has the CPU stopped at 0000h: flip RUN, then type in the terminal.';
+altInit();
 })();
 </script>
 </html>

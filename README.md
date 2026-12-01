@@ -1,3 +1,36 @@
+# Altair 8800 (8080 Bench, `altair` branch)
+
+A MITS Altair 8800 built on 8080 Bench from the 1975 Theory of Operation, the 8800 Operator's Manual
+and the 88-2SIO documentation, as a reference for building a real Altair clone.
+
+- **Front panel:** every light and switch of the original 8800 panel, driven the way the
+  Display/Control board drives the CPU:
+  - STOP pulls PRDY low on the next instruction fetch.
+  - SINGLE STEP lets one *machine cycle* through. That is what the Theory of Operation's circuit
+    does; the Operator's Manual says one instruction.
+  - EXAMINE and EXAMINE NEXT jam a JMP (C3h, A0–A7, A8–A15) or a NOP onto the data bus.
+  - DEPOSIT and DEPOSIT NEXT pulse MWRITE with A0–A7.
+  - PROTECT and UNPROTECT set the flip-flop on the addressed memory board.
+  - RESET and CLR, and POWER (memory comes up random).
+- **The lights:** the status lights show the 8212 status latch (so a stopped fetch lights MEMR, M1
+  and WO). The data lights show the DI bus (FFh from the pull-ups when nothing drives it). While the
+  machine runs, each light glows by its share of the time, as on the real panel.
+- **Hex display:** a line above the lights shows what the hex display planned for the clone would
+  show: address, data and status while WAIT or HLTA is lit, RUN otherwise.
+- **Memory:** 88-1MCS 1K boards (with write protect) or 88-16MCS 16K boards, from 0000h.
+- **Sense switches:** A15–A8, read by `IN 377Q` (FFh).
+- **88-2SIO:** two 6850 ACIAs at 10h–13h, with jumpered baud rates and character timing. Port 0
+  goes to a terminal; paper tape images can be read through it. An optional interrupt jumper
+  raises INT, which runs RST 7.
+- **Clock:** the 8080 runs at 2 MHz, in real time, or at full speed.
+
+The bench's pinout, bus timing, disassembly, memory and debugging panels stay underneath. MITS
+software (BASIC, the loaders) is not included.
+
+```
+node tests/altair-test.js    # memory boards, protect, sense switches, the jammed JMP/NOP, the 2SIO
+```
+
 # 8080 Bench
 
 An Intel 8080 emulator for debugging programs and designing hardware, in a single web page.
