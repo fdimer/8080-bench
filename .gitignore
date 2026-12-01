@@ -1,0 +1,6 @@
+8080-bench-standalone.html
+*.com
+*.COM
+node_modules/
+.DS_Store
+Thumbs.db
